@@ -2,59 +2,89 @@
 <title id="t">Keep the backup registry holding the same images</title>
 <desc id="d">One way, adds only. Digests are preserved, so a node can pull the same image from either registry.</desc>
 <defs>
-<style>.s{font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif}.m{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace}.c{font-family:Oswald, 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif}.f{font-family:'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif}</style>
-<marker id="a-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 z" fill="#4C86C6"/></marker>
-<marker id="a-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 z" fill="#8E99A8"/></marker>
-<marker id="a-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 z" fill="#2FB5A3"/></marker>
+<style>.s{font-family:Poppins, 'SF Pro Rounded', 'Nunito Sans', Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif}.m{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace}</style>
+<linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset=".55" stop-color="#5B2BB5"/><stop offset="1" stop-color="#2E1F5E"/></linearGradient>
+<filter id="glow" x="-30%" y="-40%" width="160%" height="190%"><feGaussianBlur stdDeviation="14"/></filter>
+<marker id="a-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.5,1.5 L8.5,5 L1.5,8.5" fill="none" stroke="#6C8CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="a-grey" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.5,1.5 L8.5,5 L1.5,8.5" fill="none" stroke="#8A8A99" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="a-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.5,1.5 L8.5,5 L1.5,8.5" fill="none" stroke="#A855F7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
 </defs>
-<rect width="1040" height="440" fill="#FFFFFF"/>
-<rect x=".75" y=".75" width="1038.5" height="438.5" rx="6" fill="none" stroke="#DCE2E8" stroke-width="1.5"/>
-<rect x="40" y="26" width="76" height="26" rx="6" fill="#FFFFFF" stroke="#2FB5A3" stroke-width="2"/>
-<rect x="43.5" y="29.5" width="69" height="19" rx="3.5" fill="none" stroke="#2FB5A3" stroke-width=".8"/>
-<text class="c" x="78" y="43.4" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#1E8F80" text-anchor="middle">FIGURE 01</text>
-<text class="f" x="128" y="44" font-size="13" fill="#356FAE">Registry sync</text>
-<text class="c" x="40" y="84" font-size="25" font-weight="700" letter-spacing=".6" fill="#1E1B2E">KEEP THE BACKUP REGISTRY HOLDING THE SAME IMAGES</text>
-<text class="s" x="40" y="105" font-size="12.5" fill="#5D6474">One way, adds only. Digests are preserved, so a node can pull the same image from either registry.</text>
-<line x1="40" y1="120" x2="1000" y2="120" stroke="#4C86C6" stroke-width="1.4" stroke-dasharray="0.1 4" stroke-linecap="round"/>
-<g fill="#FFFFFF" stroke="#4C86C6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M979,62 L991,68 L1003,62 L1003,74 L991,80 L979,74 Z"/><path d="M991,56 L1003,62 L991,68 L979,62 Z"/><path d="M991,68 V80" fill="none"/></g>
-<g fill="#FFFFFF" stroke="#4B3A8F" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M953,62 L965,68 L977,62 L977,74 L965,80 L953,74 Z"/><path d="M965,56 L977,62 L965,68 L953,62 Z"/><path d="M965,68 V80" fill="none"/></g>
-<g fill="#FFFFFF" stroke="#2FB5A3" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M966,43 L978,49 L990,43 L990,55 L978,61 L966,55 Z"/><path d="M978,37 L990,43 L978,49 L966,43 Z"/><path d="M978,49 V61" fill="none"/></g>
-<g fill="#FFFFFF" stroke="#B4BECA" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M84,230 L140,258 L196,230 L196,234 L140,262 L84,234 Z"/><path d="M140,202 L196,230 L140,258 L84,230 Z"/><path d="M140,258 V262" fill="none"/></g><g fill="#FFFFFF" stroke="#4C86C6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M84,222 L140,250 L196,222 L196,226 L140,254 L84,226 Z"/><path d="M140,194 L196,222 L140,250 L84,222 Z"/><path d="M140,250 V254" fill="none"/></g><g fill="#FFFFFF" stroke="#4B3A8F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M84,214 L140,242 L196,214 L196,218 L140,246 L84,218 Z"/><path d="M140,186 L196,214 L140,242 L84,214 Z"/><path d="M140,242 V246" fill="none"/></g><g fill="#FFFFFF" stroke="#2FB5A3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M84,206 L140,234 L196,206 L196,210 L140,238 L84,210 Z"/><path d="M140,178 L196,206 L140,234 L84,206 Z"/><path d="M140,234 V238" fill="none"/></g>
-<text class="c" x="140" y="282" font-size="14" fill="#1E1B2E" text-anchor="middle" font-weight="700" letter-spacing="0.3">Main registry</text>
-<text class="f" x="140" y="298" font-size="11.5" fill="#1E8F80" text-anchor="middle">the source</text>
-<text class="m" x="140" y="314" font-size="10.5" fill="#1E8F80" text-anchor="middle" font-weight="500">the authority</text>
-<rect x="380" y="170" width="280" height="160" rx="6" fill="#FFFFFF" stroke="#4C86C6" stroke-width="2"/>
-<rect x="384" y="174" width="272" height="152" rx="3" fill="none" stroke="#4C86C6" stroke-width="0.8"/>
-<g fill="#FFFFFF" stroke="#4C86C6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M627,167 L640,173.5 L653,167 L653,180 L640,186.5 L627,180 Z"/><path d="M640,160.5 L653,167 L640,173.5 L627,167 Z"/><path d="M640,173.5 V186.5" fill="none"/></g>
-<text class="f" x="396" y="192" font-size="11.5" fill="#356FAE">CronJob, weekly and by hand</text>
-<text class="c" x="396" y="213" font-size="14.5" fill="#1E1B2E" font-weight="700" letter-spacing="0.3">quay-registry-sync</text>
-<text class="s" x="396" y="232" font-size="11.5" fill="#5D6474">Compares both registries, then copies</text>
-<text class="s" x="396" y="248" font-size="11.5" fill="#5D6474">what the backup is missing with</text>
-<text class="s" x="396" y="264" font-size="11.5" fill="#5D6474">skopeo copy --all --preserve-digests.</text>
-<g fill="#FFFFFF" stroke="#B4BECA" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M844,230 L900,258 L956,230 L956,234 L900,262 L844,234 Z"/><path d="M900,202 L956,230 L900,258 L844,230 Z"/><path d="M900,258 V262" fill="none"/></g><g fill="#FFFFFF" stroke="#4C86C6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M844,222 L900,250 L956,222 L956,226 L900,254 L844,226 Z"/><path d="M900,194 L956,222 L900,250 L844,222 Z"/><path d="M900,250 V254" fill="none"/></g><g fill="#FFFFFF" stroke="#2FB5A3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M844,214 L900,242 L956,214 L956,218 L900,246 L844,218 Z"/><path d="M900,186 L956,214 L900,242 L844,214 Z"/><path d="M900,242 V246" fill="none"/></g><g fill="#FFFFFF" stroke="#4B3A8F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M844,206 L900,234 L956,206 L956,210 L900,238 L844,210 Z"/><path d="M900,178 L956,206 L900,234 L844,206 Z"/><path d="M900,234 V238" fill="none"/></g>
-<text class="c" x="900" y="282" font-size="14" fill="#1E1B2E" text-anchor="middle" font-weight="700" letter-spacing="0.3">Backup registry</text>
-<text class="f" x="900" y="298" font-size="11.5" fill="#4B3A8F" text-anchor="middle">the destination</text>
-<text class="m" x="900" y="314" font-size="10.5" fill="#4B3A8F" text-anchor="middle" font-weight="500">never deleted from</text>
-<rect x="380" y="356" width="280" height="56" rx="4" fill="#FFFFFF" stroke="#B4BECA" stroke-width="1.5" stroke-dasharray="0.1 4.5" stroke-linecap="round"/>
-<text class="c" x="396" y="384" font-size="14.5" fill="#1E1B2E" font-weight="700" letter-spacing="0.3">Organisation list</text>
-<text class="m" x="396" y="405" font-size="10.5" fill="#4C6E9E" font-weight="500">--orgs, or a quay-virtual-repos config</text>
-<polyline points="200,218 378,218" fill="none" stroke="#2FB5A3" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)"/>
-<path d="M268.338,198.5 h43.3234 v17.5 h-17.6617 l-4,4 l-4,-4 h-17.6617 Z" fill="#2FB5A3"/>
-<text class="c" x="290" y="210.5" font-size="10.5" fill="#FFFFFF" text-anchor="middle" font-weight="700" letter-spacing="0.4">reads</text>
-<polyline points="660,218 840,218" fill="none" stroke="#4C86C6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-green)"/>
-<path d="M692.746,198.5 h110.509 v17.5 h-51.2543 l-4,4 l-4,-4 h-51.2543 Z" fill="#4C86C6"/>
-<text class="c" x="748" y="210.5" font-size="10.5" fill="#FFFFFF" text-anchor="middle" font-weight="700" letter-spacing="0.4">adds missing tags</text>
-<polyline points="520,356 520,332" fill="none" stroke="#8E99A8" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-grey)"/>
-<rect x="40" y="350" width="56.43" height="21" rx="4" fill="#FFFFFF" stroke="#4C86C6" stroke-width="1.8"/>
-<text class="m" x="68.215" y="364.5" font-size="10.5" fill="#356FAE" text-anchor="middle" font-weight="600">exit 0</text>
-<text class="s" x="104.43" y="364.5" font-size="11" fill="#5D6474">in sync</text>
-<rect x="700" y="350" width="56.43" height="21" rx="4" fill="#FFFFFF" stroke="#E2573A" stroke-width="1.8"/>
-<text class="m" x="728.215" y="364.5" font-size="10.5" fill="#C5432A" text-anchor="middle" font-weight="600">exit 1</text>
-<text class="s" x="764.43" y="364.5" font-size="11" fill="#5D6474">run failed</text>
-<rect x="40" y="382" width="56.43" height="21" rx="4" fill="#FFFFFF" stroke="#4B3A8F" stroke-width="1.8"/>
-<text class="m" x="68.215" y="396.5" font-size="10.5" fill="#4B3A8F" text-anchor="middle" font-weight="600">exit 2</text>
-<text class="s" x="104.43" y="396.5" font-size="11" fill="#5D6474">compare found differences</text>
-<rect x="700" y="382" width="56.43" height="21" rx="4" fill="#FFFFFF" stroke="#E2573A" stroke-width="1.8"/>
-<text class="m" x="728.215" y="396.5" font-size="10.5" fill="#C5432A" text-anchor="middle" font-weight="600">exit 3</text>
-<text class="s" x="764.43" y="396.5" font-size="11" fill="#5D6474">differences remain: flagged, never replaced</text>
+<rect width="1040" height="440" rx="16" fill="#0B0B10"/>
+<rect x="40" y="28" width="72" height="22" rx="11" fill="#22B8D6"/>
+<text class="s" x="76" y="43" font-size="10.5" font-weight="600" fill="#0B0B10" text-anchor="middle">Figure 01</text>
+<text class="s" x="124" y="43.5" font-size="12" fill="#6E6E7C">Registry sync</text>
+<text class="s" x="40" y="83" font-size="23" font-weight="600" fill="#F4F4F8">Keep the backup registry holding the same images</text>
+<text class="s" x="40" y="106" font-size="12.5" fill="#A3A3B2">One way, adds only. Digests are preserved, so a node can pull the same image from either registry.</text>
+<line x1="40" y1="122" x2="1000" y2="122" stroke="#24242D" stroke-width="1"/>
+<path d="M964,58 L986,44 M986,44 L1004,60" stroke="#A855F7" stroke-width="1.6" fill="none"/>
+<circle cx="986" cy="44" r="7" fill="#0B0B10" stroke="#22B8D6" stroke-width="2.2"/>
+<circle cx="964" cy="58" r="4.5" fill="#A855F7"/><circle cx="1004" cy="60" r="4.5" fill="#A855F7"/>
+<rect x="40" y="176" width="200" height="140" rx="12" fill="#A855F7"/>
+<path d="M40,181 H240 V304 a12,12 0 0 1 -12,12 H52 a12,12 0 0 1 -12,-12 Z" fill="#1A1A21"/>
+<circle cx="140" cy="178.5" r="6.5" fill="#A855F7" stroke="#0B0B10" stroke-width="2"/>
+<circle cx="64" cy="208" r="11" fill="#A855F7"/>
+<rect x="59" y="203" width="10" height="2.6" rx="1.3" fill="#0B0B10"/>
+<rect x="59" y="206.7" width="10" height="2.6" rx="1.3" fill="#0B0B10"/>
+<rect x="59" y="210.4" width="10" height="2.6" rx="1.3" fill="#0B0B10"/>
+<text class="s" x="83" y="212.5" font-size="13.5" fill="#F4F4F8" font-weight="600">Main registry</text>
+<text class="s" x="56" y="234" font-size="11.5" fill="#A3A3B2">the source</text>
+<text class="m" x="56" y="251" font-size="10.5" fill="#C9A6FF" font-weight="500">the authority</text>
+<rect x="56" y="268" width="104.16" height="5" rx="2.5" fill="#262630"/>
+<rect x="202" y="268" width="22" height="5" rx="2.5" fill="#20202A"/>
+<rect x="56" y="281" width="73.92" height="5" rx="2.5" fill="#262630"/>
+<rect x="202" y="281" width="22" height="5" rx="2.5" fill="#20202A"/>
+<rect x="56" y="294" width="90.72" height="5" rx="2.5" fill="#262630"/>
+<rect x="202" y="294" width="22" height="5" rx="2.5" fill="#20202A"/>
+<rect x="380" y="170" width="280" height="160" rx="12" fill="#6C8CFF"/>
+<path d="M380,174 H660 V318 a12,12 0 0 1 -12,12 H392 a12,12 0 0 1 -12,-12 Z" fill="#1A1A21"/>
+<circle cx="636" cy="195" r="11" fill="#6C8CFF"/>
+<rect x="631.4" y="190.4" width="3.8" height="3.8" rx="1" fill="#0B0B10"/>
+<rect x="636.8" y="190.4" width="3.8" height="3.8" rx="1" fill="#0B0B10"/>
+<rect x="631.4" y="195.8" width="3.8" height="3.8" rx="1" fill="#0B0B10"/>
+<rect x="636.8" y="195.8" width="3.8" height="3.8" rx="1" fill="#0B0B10"/>
+<text class="s" x="396" y="193" font-size="8.5" fill="#9DB4FF" font-weight="500" letter-spacing="1.1">CRONJOB, WEEKLY AND BY HAND</text>
+<text class="s" x="396" y="213" font-size="14" fill="#F4F4F8" font-weight="600">quay-registry-sync</text>
+<text class="s" x="396" y="232" font-size="11.5" fill="#A3A3B2">Compares both registries, then copies</text>
+<text class="s" x="396" y="248" font-size="11.5" fill="#A3A3B2">what the backup is missing with</text>
+<text class="s" x="396" y="264" font-size="11.5" fill="#A3A3B2">skopeo copy --all --preserve-digests.</text>
+<rect x="800" y="176" width="200" height="140" rx="12" fill="#22B8D6"/>
+<path d="M800,181 H1000 V304 a12,12 0 0 1 -12,12 H812 a12,12 0 0 1 -12,-12 Z" fill="#1A1A21"/>
+<circle cx="900" cy="178.5" r="6.5" fill="#22B8D6" stroke="#0B0B10" stroke-width="2"/>
+<circle cx="824" cy="208" r="11" fill="#22B8D6"/>
+<rect x="819" y="203" width="10" height="2.6" rx="1.3" fill="#0B0B10"/>
+<rect x="819" y="206.7" width="10" height="2.6" rx="1.3" fill="#0B0B10"/>
+<rect x="819" y="210.4" width="10" height="2.6" rx="1.3" fill="#0B0B10"/>
+<text class="s" x="843" y="212.5" font-size="13.5" fill="#F4F4F8" font-weight="600">Backup registry</text>
+<text class="s" x="816" y="234" font-size="11.5" fill="#A3A3B2">the destination</text>
+<text class="m" x="816" y="251" font-size="10.5" fill="#67D8EE" font-weight="500">never deleted from</text>
+<rect x="816" y="268" width="104.16" height="5" rx="2.5" fill="#262630"/>
+<rect x="962" y="268" width="22" height="5" rx="2.5" fill="#20202A"/>
+<rect x="816" y="281" width="73.92" height="5" rx="2.5" fill="#262630"/>
+<rect x="962" y="281" width="22" height="5" rx="2.5" fill="#20202A"/>
+<rect x="816" y="294" width="90.72" height="5" rx="2.5" fill="#262630"/>
+<rect x="962" y="294" width="22" height="5" rx="2.5" fill="#20202A"/>
+<rect x="380" y="356" width="280" height="56" rx="12" fill="#1A1A21" stroke="#2E2E3A" stroke-width="1"/>
+<text class="s" x="396" y="385" font-size="14" fill="#F4F4F8" font-weight="600">Organisation list</text>
+<text class="m" x="396" y="406" font-size="10.5" fill="#67D8EE" font-weight="500">--orgs, or a quay-virtual-repos config</text>
+<path d="M244,246 L378,246" fill="none" stroke="#A855F7" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)"/>
+<circle cx="244" cy="246" r="3.4" fill="#0B0B10" stroke="#A855F7" stroke-width="1.6"/>
+<rect x="267.036" y="226" width="45.927" height="19" rx="9.5" fill="#A855F7"/>
+<text class="s" x="290" y="239.5" font-size="10" fill="#0B0B10" text-anchor="middle" font-weight="600">reads</text>
+<path d="M660,246 L796,246" fill="none" stroke="#6C8CFF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-green)"/>
+<circle cx="660" cy="246" r="3.4" fill="#0B0B10" stroke="#6C8CFF" stroke-width="1.6"/>
+<rect x="693.043" y="226" width="109.913" height="19" rx="9.5" fill="#6C8CFF"/>
+<text class="s" x="748" y="239.5" font-size="10" fill="#0B0B10" text-anchor="middle" font-weight="600">adds missing tags</text>
+<path d="M520,356 L520,332" fill="none" stroke="#8A8A99" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-grey)"/>
+<rect x="40" y="350" width="58.43" height="21" rx="10.5" fill="#1A1A21" stroke="#6C8CFF" stroke-width="1.2"/>
+<text class="m" x="69.215" y="364.5" font-size="10.5" fill="#9DB4FF" text-anchor="middle" font-weight="600">exit 0</text>
+<text class="s" x="106.43" y="364.5" font-size="11" fill="#A3A3B2">in sync</text>
+<rect x="700" y="350" width="58.43" height="21" rx="10.5" fill="#1A1A21" stroke="#FF5C7A" stroke-width="1.2"/>
+<text class="m" x="729.215" y="364.5" font-size="10.5" fill="#FF8FA3" text-anchor="middle" font-weight="600">exit 1</text>
+<text class="s" x="766.43" y="364.5" font-size="11" fill="#A3A3B2">run failed</text>
+<rect x="40" y="382" width="58.43" height="21" rx="10.5" fill="#1A1A21" stroke="#22B8D6" stroke-width="1.2"/>
+<text class="m" x="69.215" y="396.5" font-size="10.5" fill="#67D8EE" text-anchor="middle" font-weight="600">exit 2</text>
+<text class="s" x="106.43" y="396.5" font-size="11" fill="#A3A3B2">compare found differences</text>
+<rect x="700" y="382" width="58.43" height="21" rx="10.5" fill="#1A1A21" stroke="#FF5C7A" stroke-width="1.2"/>
+<text class="m" x="729.215" y="396.5" font-size="10.5" fill="#FF8FA3" text-anchor="middle" font-weight="600">exit 3</text>
+<text class="s" x="766.43" y="396.5" font-size="11" fill="#A3A3B2">differences remain: flagged, never replaced</text>
 </svg>
