@@ -76,3 +76,7 @@ podman run --rm mirror.example.com:8443/platform/quay-registry-sync:1.0.0 --vers
 
 `docs/diagrams/sync.svg` is drawn by `docs/diagrams/diagrams.py` (standard
 library Python). Edit the script, run `make diagrams` and commit both.
+
+The script checks its own layout: it fails when cards overlap, a label sits on
+a card or an arrowhead, a connector runs through a card, or text does not fit
+its card.
