@@ -1,0 +1,34 @@
+---
+# The sync job beside a quay-virtual-repos proxy. It runs in the proxy's
+# namespace and syncs every organisation the proxy's config names, so adding
+# a version to the proxy is the only edit.
+# Change the values marked "yours", then:
+#
+#   oc kustomize deploy/cluster/overlays/with-quay-virtual-repos | less
+#   oc apply -k deploy/cluster/overlays/with-quay-virtual-repos
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Yours: the namespace the proxy runs in. It must already exist.
+namespace: quay-virtual-repos
+
+resources:
+  - ../../base
+
+components:
+  - ../../components/proxy-config
+  - ../../components/monitoring
+
+# Yours: where the image is pulled from, pinned to an exact tag (never latest).
+images:
+  - name: quay-registry-sync
+    newName: mirror.example.com:8443/platform/quay-registry-sync
+    newTag: "1.0.0"
+
+patches:
+  # The proxy's namespace is not this job's to create or change.
+  - path: patches/cluster/namespace/namespace-quay-registry-sync.yaml
+  # Yours: the two registries, and any extra organisations the proxy config
+  # does not name.
+  - path: patches/workload/cron-job/cron-job-quay-registry-sync.yaml
+...

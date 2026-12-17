@@ -1,0 +1,49 @@
+# Base images are pinned to exact tags; never use :latest.
+# Run build/check-base-tags.sh on a connected host before each build to see
+# whether newer tags exist, then bump these ARGs (or pass --build-arg).
+ARG GO_TOOLSET_TAG=1.27.4-1797222830
+ARG SKOPEO_TAG=9.9-1797341472
+# Where the two base images are pulled from. In a disconnected environment,
+# copy them into your own registry first and pass, for example,
+#   --build-arg BASE_REGISTRY=mirror.example.com:8443/ubi9
+ARG BASE_REGISTRY=registry.access.redhat.com/ubi9
+# Release version: stamped into the binary (--version) and the image labels.
+# Keep in step with the image tag. Named APP_VERSION, not VERSION: the
+# go-toolset base image sets its own VERSION environment variable (the Go
+# version), which would win inside RUN.
+ARG APP_VERSION=1.0.0
+
+# ---------------------------------------------------------------------------
+# Build stage. Stdlib-only Go: no module downloads, so this builds cleanly in
+# a disconnected environment once the base images are mirrored.
+FROM ${BASE_REGISTRY}/go-toolset:${GO_TOOLSET_TAG} AS build
+ARG APP_VERSION
+# Use the toolchain in the image; never try to download another one.
+ENV GOTOOLCHAIN=local
+# Not /opt/app-root/src: that is the toolset's home and holds its module
+# cache, which `go vet ./...` would otherwise walk into.
+WORKDIR /opt/app-root/build
+COPY --chown=1001:0 go.mod ./
+COPY --chown=1001:0 cmd/ ./cmd/
+COPY --chown=1001:0 internal/ ./internal/
+RUN go vet ./... && go test ./... && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${APP_VERSION}" \
+      -o /opt/app-root/quay-registry-sync ./cmd/quay-registry-sync
+
+# ---------------------------------------------------------------------------
+# Runtime image: Red Hat's supported skopeo build plus the static binary.
+FROM ${BASE_REGISTRY}/skopeo:${SKOPEO_TAG}
+ARG GO_TOOLSET_TAG
+ARG SKOPEO_TAG
+ARG APP_VERSION
+LABEL name="quay-registry-sync" \
+      version="${APP_VERSION}" \
+      summary="Compares two container registries and copies what the backup is missing" \
+      base.go-toolset="${GO_TOOLSET_TAG}" \
+      base.skopeo="${SKOPEO_TAG}"
+COPY --from=build /opt/app-root/quay-registry-sync /usr/local/bin/quay-registry-sync
+# skopeo keeps its auth file under $HOME; give the arbitrary OpenShift UID a
+# writable one.
+ENV HOME=/tmp
+USER 1001
+ENTRYPOINT ["/usr/local/bin/quay-registry-sync"]

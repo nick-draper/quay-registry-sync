@@ -1,0 +1,30 @@
+---
+# Base: the registry sync CronJob in its own namespace. It holds example
+# values and renders by itself, but you normally apply an overlay:
+#   deploy/cluster/overlays/standalone             the job alone
+#   deploy/cluster/overlays/with-quay-virtual-repos  beside the proxy, reading its config
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: quay-registry-sync
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: quay-registry-sync
+      app.kubernetes.io/part-of: quay-registry-sync
+    includeSelectors: false
+
+resources:
+  - resources/cluster/namespace/namespace-quay-registry-sync.yaml
+  - resources/security/service-account/service-account-quay-registry-sync.yaml
+  - resources/workload/config-map/config-map-quay-registry-sync-trusted-ca.yaml
+  - resources/workload/cron-job/cron-job-quay-registry-sync.yaml
+
+# Pin the exact tag (never latest); use `digest: sha256:...` in place of
+# newTag to pin the digest as well. Keep the image on a registry the job can
+# still reach when the source registry is down.
+images:
+  - name: quay-registry-sync
+    newName: mirror.example.com:8443/platform/quay-registry-sync
+    newTag: "1.0.0"
+...

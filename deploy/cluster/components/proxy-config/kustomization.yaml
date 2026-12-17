@@ -1,0 +1,14 @@
+---
+# Component: take the organisation list from a quay-virtual-repos proxy
+# config instead of (or as well as) SYNC_ORGS. The job must run in the
+# namespace that holds the proxy's ConfigMap, so the overlay that lists this
+# component also sets `namespace:` to the proxy's namespace.
+#
+# Add a version to the proxy config and the next run copies that
+# organisation to the backup registry as well.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+patches:
+  - path: patches/workload/cron-job/cron-job-quay-registry-sync.yaml
+...

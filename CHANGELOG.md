@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - not yet released
+
+First release as its own project. The code was developed as the sync job of
+[quay-virtual-repos](https://github.com/nick-draper/quay-virtual-repos) and
+moved here unchanged in behaviour.
+
+### Added
+
+- `quay-registry-sync`: compares two registries and copies what the
+  destination is missing with `skopeo copy --all --preserve-digests`. Adds
+  only; tag mismatches are flagged and never replaced; nothing is deleted.
+- Compare mode, two-way mode, a copy cap, a JSON report and exit codes
+  0, 1, 2 and 3.
+- Kustomize deployment for OpenShift: a base, a monitoring component (two
+  alert rules), a proxy-config component, and the overlays `standalone` and
+  `with-quay-virtual-repos`.
+- End-to-end test with two real registries and real skopeo.
+- CI and release workflows; the release image is signed and carries an SBOM
+  and build provenance.
+
+### Changed, compared with the job inside quay-virtual-repos
+
+- The binary is `quay-registry-sync` (was `quay-virtual-repos-sync`) and has
+  its own image (was part of the `quay-virtual-repos-tools` image).
+- `--namespaces` and `SYNC_NAMESPACES` are now `--orgs` and `SYNC_ORGS`.
+- `--vrepo-config` and `SYNC_VREPO_CONFIG` are now `--proxy-config` and
+  `SYNC_PROXY_CONFIG`. Only the `virtualRepos` key of the file is read, so
+  the proxy can add settings without breaking the sync.
+- The report's `namespaces` field is now `orgs`.
+- Objects are named `quay-registry-sync`, `quay-registry-sync-service-account`,
+  `quay-registry-sync-trusted-ca-config-map`, `quay-registry-sync-prometheus-rule`
+  and the Secret is `quay-registry-sync-credentials`.
+- Hand-run jobs should be named `quay-registry-sync-manual-<time>` so the
+  `RegistrySyncFailed` alert matches them.
+
+[Unreleased]: https://github.com/nick-draper/quay-registry-sync/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/nick-draper/quay-registry-sync/releases/tag/v1.0.0

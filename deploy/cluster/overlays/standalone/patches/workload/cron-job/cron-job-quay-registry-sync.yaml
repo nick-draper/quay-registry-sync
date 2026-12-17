@@ -1,0 +1,20 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: quay-registry-sync
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: sync
+              env:
+                - name: SYNC_SOURCE
+                  value: https://quay.apps.example.com
+                - name: SYNC_DEST
+                  value: https://mirror.example.com:8443
+                - name: SYNC_ORGS
+                  value: redhat-operators-4.21,redhat-operators-4.20
+...

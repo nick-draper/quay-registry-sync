@@ -1,0 +1,11 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quay-registry-sync
+  annotations:
+    openshift.io/description: >-
+      quay-registry-sync: compares two container registries and copies what
+      the backup is missing. Adds only, never deletes or replaces.
+    openshift.io/display-name: Registry Sync
+...

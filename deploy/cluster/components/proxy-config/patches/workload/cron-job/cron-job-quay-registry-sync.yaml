@@ -1,0 +1,29 @@
+---
+# Mounts the proxy's ConfigMap and points the job at it. `args` is a plain
+# list, so it is repeated in full here: keep it in step with the base.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: quay-registry-sync
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: sync
+              args:
+                - --mode=sync
+                - --report=/tmp/report.json
+                - --concurrency=8
+                - --copy-concurrency=2
+                - --proxy-config=/etc/quay-virtual-repos/config.json
+              volumeMounts:
+                - name: proxy-config
+                  mountPath: /etc/quay-virtual-repos
+                  readOnly: true
+          volumes:
+            - name: proxy-config
+              configMap:
+                name: quay-virtual-repos-config
+...

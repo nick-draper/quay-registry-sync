@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems do not go here. See SECURITY.md.
+        Please remove real host names, org names and logins from anything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `quay-registry-sync --version`
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Where does it run?
+      options:
+        - OpenShift CronJob (deploy/cluster)
+        - Command line
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: registry
+    attributes:
+      label: The two registries
+      description: Product and version of the source and the destination
+      placeholder: Source Red Hat Quay 3.15, destination mirror registry (Quay 3.12)
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The exact command (skopeo, podman, curl) and its output
+      render: shell
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: The `summary` line and any WARN or ERROR lines of the run
+      render: json
+  - type: textarea
+    id: flags
+    attributes:
+      label: Flags and SYNC_ variables (no passwords)
+      render: shell

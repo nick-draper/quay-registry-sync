@@ -1,0 +1,34 @@
+---
+# Needs user workload monitoring enabled. The kube_* series come from the
+# platform Prometheus and are visible to these rules through Thanos Ruler,
+# which is the default for user-namespace rules. The expressions match on the
+# job name only, so they hold whichever namespace an overlay deploys to.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: quay-registry-sync-prometheus-rule
+spec:
+  groups:
+    - name: quay-registry-sync
+      rules:
+        - alert: RegistrySyncFailed
+          # Matches scheduled runs and hand runs named quay-registry-sync-manual-...
+          expr: kube_job_failed{job_name=~"quay-registry-sync-.*"} > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: A registry sync run failed.
+            description: >-
+              The backup registry may be missing images, or a tag points at
+              different images on the two registries. Read the summary,
+              "copy failed" and "tag mismatch" lines in the job log. A tag
+              mismatch is never repaired by the job; decide which image is
+              right and fix the tag by hand.
+        - alert: RegistrySyncStale
+          expr: time() - kube_cronjob_status_last_successful_time{cronjob="quay-registry-sync"} > 691200
+          labels:
+            severity: warning
+          annotations:
+            summary: The weekly registry sync has not completed successfully for 8 days.
+...

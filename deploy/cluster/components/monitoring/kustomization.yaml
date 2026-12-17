@@ -1,0 +1,9 @@
+---
+# Component: alert rules for the sync job. Needs user workload monitoring.
+# An overlay opts in by listing this folder under `components:`.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - resources/observability/prometheus-rule/prometheus-rule-quay-registry-sync.yaml
+...
