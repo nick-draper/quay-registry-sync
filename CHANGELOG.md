@@ -16,6 +16,18 @@ All notable changes to this project are recorded here. The format follows
   `token request status 400`. When the scope is refused the catalog is now
   listed with a plain login token, which is what Quay expects.
 
+### Changed
+
+- Docs, after the first runs between two real Quay registries on OpenShift
+  4.20. The install guide now covers the Quay team roles and application
+  tokens for the two logins, a compare run before the first sync, a large
+  first fill (throttles, a capped trial run, the 12 hour job limit and how to
+  extend a running job), and how a job started by hand counts for the
+  CronJob's history limits and for both alerts. The reference lists the log
+  messages, the summary counts and common errors from Quay, and has a second
+  diagram, `docs/diagrams/publish.svg`, of how the proxy config travels.
+  Comments in the CronJob manifest say the same; no object changes.
+
 ## [1.1.0] - not yet released
 
 ### Added

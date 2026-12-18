@@ -67,7 +67,7 @@ quay-registry-sync --mode sync \
 | 0 | the registries are in sync, or everything missing was copied |
 | 1 | the run itself failed (login, network, bad flags) |
 | 2 | `--mode compare` found differences |
-| 3 | sync finished but differences remain: failed copies or tag mismatches |
+| 3 | sync finished but differences remain: failed copies, tag mismatches, images left over by `--max-copies`, or a run that was stopped |
 
 ## Install
 
@@ -82,6 +82,9 @@ On OpenShift it runs as a weekly CronJob that you can also start by hand:
 ```bash
 oc apply -k deploy/cluster/overlays/standalone
 ```
+
+The [install guide](docs/install-openshift.md) goes step by step: logins,
+a compare run first, a large first fill, and what to expect from the alerts.
 
 ## With quay-virtual-repos
 
@@ -101,8 +104,8 @@ destination as a one-file image after each clean sync. See
 
 | | |
 |---|---|
-| [Reference](docs/reference.md) | What it compares, every flag, credentials, the report, reading the result |
-| [Install on OpenShift](docs/install-openshift.md) | Image, logins, the CronJob, running it by hand, alerts |
+| [Reference](docs/reference.md) | What it compares, every flag, credentials, the report, log messages, reading the result |
+| [Install on OpenShift](docs/install-openshift.md) | Image, logins, the CronJob, a compare run first, a large first fill, jobs started by hand, alerts |
 | [Development](docs/development.md) | Layout, tests, build, rules |
 | [Releasing](docs/releasing.md) | How a release is made and verified |
 
@@ -123,13 +126,25 @@ test/        end-to-end test and the manifest checks
 |---|---|
 | Compare, copy planning, add-only rule, token login | Unit tests against fake registries, with the race detector |
 | The binary end to end | `make e2e`: two real registries and real skopeo, in CI on every pull request |
-| Against Red Hat Quay | The token login is tested against a fake; runs against a real Quay pair are not part of CI |
-| CronJob and alert rules | Render with Kustomize and pass the manifest checks; not yet run on a live cluster |
+| Against Red Hat Quay | Version 1.1.1 has run between a Red Hat Quay on OpenShift and a mirror registry (Quay 3.12), with application tokens on both sides: the catalog listing, a compare of 489 repositories and 1,770 tags, and the first copies of a sync all worked. Not part of CI, where the token login is tested against a fake |
+| Publishing the proxy config | End-to-end test with two plain registries in CI; not yet seen pushing to a real Quay |
+| CronJob | Jobs started by hand from it have run on OpenShift 4.20, in compare and in sync mode. The weekly schedule has not been left to run |
+| Alert rules | Render with Kustomize and pass the manifest checks; not yet seen firing |
+| Image build | In CI, and inside a disconnected environment from mirrored base images |
 
 ## Things to know
 
 - Organisations are not created. Create a new organisation on **both**
   registries before the first sync.
+- On Quay, an application token works for both logins. Its user name is the
+  literal `$app`.
+- Compare before the first sync, and read
+  [a large first fill](docs/install-openshift.md#a-large-first-fill) before
+  filling an empty registry: a job stops after 12 hours unless you raise the
+  limit.
+- A job started by hand belongs to the CronJob. It counts for the history
+  limits and for both alerts
+  ([details](docs/install-openshift.md#7-jobs-started-by-hand-belong-to-the-cronjob)).
 - Repository discovery uses the registry catalog (`/v2/_catalog`). If a
   registry does not offer one to the sync user, pass `--repos-file`.
 - The destination login needs write and repository-create on every synced

@@ -2,8 +2,21 @@
 
 The job runs as a CronJob, weekly, and can be started by hand at any time.
 
-> The manifests render with Kustomize and pass the repository's checks. They
-> have not yet been run on a live cluster, so read what you apply.
+> **Status.** Jobs started by hand from this CronJob have run on OpenShift
+> 4.20 between two Quay registries: a compare run and sync runs, with a site
+> overlay on top of `overlays/with-quay-virtual-repos`. The weekly schedule
+> and the alert rules have not been left to run yet, and
+> `--publish-proxy-config` has not yet been seen pushing to a real Quay. Read
+> what you apply.
+
+- [1. Image](#1-image)
+- [2. Logins](#2-logins)
+- [3. Choose an overlay and set your values](#3-choose-an-overlay-and-set-your-values)
+- [4. Secrets, then apply](#4-secrets-then-apply)
+- [5. Compare first](#5-compare-first)
+- [6. First sync](#6-first-sync)
+- [7. Jobs started by hand belong to the CronJob](#7-jobs-started-by-hand-belong-to-the-cronjob)
+- [8. Alerts](#8-alerts)
 
 ## 1. Image
 
@@ -23,13 +36,36 @@ To build it yourself, including in a disconnected environment, see
 
 Two logins: one that can read every organisation on the source, one that can
 write and create repositories on the destination. Create each organisation on
-the destination first; the job does not create organisations.
+the destination first. The job does not create organisations, and Quay does
+not create one on a push unless `CREATE_NAMESPACE_ON_PUSH` is set: the push
+fails with `authentication required`.
 
-Prove both before going further:
+On Quay each login needs this in every synced organisation:
+
+| Login | Team role | Default permission | On repositories that already exist |
+|---|---|---|---|
+| Source | Member | Read | Read |
+| Destination | **Creator** (a plain member cannot create repositories) | Write | Write |
+
+A default permission only covers repositories created after it, which is why
+the last column is needed for an organisation that already holds images.
+
+An application token suits both logins. It is made under the account's
+**Account Settings**, it keeps working when the password changes, and it can
+be revoked by itself. Its user name is the literal `$app`: keep it in single
+quotes so the shell does not expand it. A Quay that signs users in through
+OIDC gives them no password, so there an application token or a robot account
+is the only choice.
+
+The catalog lists what a login can see. A repository the source login cannot
+read is therefore not compared at all, and nothing reports it.
+
+Prove both logins before going further, with the exact user name and secret
+that will go into the Secret:
 
 ```bash
-skopeo login quay.apps.example.com
-skopeo login mirror.example.com:8443
+skopeo login -u '$app' quay.apps.example.com
+skopeo login -u '$app' mirror.example.com:8443
 ```
 
 ## 3. Choose an overlay and set your values
@@ -49,6 +85,27 @@ In the overlay you chose, edit:
 |---|---|
 | `kustomization.yaml` | `images:` to where you put the image, exact tag; `namespace:` in the proxy overlay |
 | `patches/workload/cron-job/cron-job-quay-registry-sync.yaml` | `SYNC_SOURCE`, `SYNC_DEST`, `SYNC_ORGS` |
+
+`--concurrency`, `--copy-concurrency` and `--max-copies` are flags only, with
+no environment variable. To change one, give the container's `args` in the
+same patch file. `args` is a plain list, so repeat it in full, including
+`--proxy-config` when the proxy-config component is in use:
+
+```yaml
+          containers:
+            - name: sync
+              args:
+                - --mode=sync
+                - --report=/tmp/report.json
+                - --concurrency=2
+                - --copy-concurrency=1
+                - --max-copies=0
+                - --proxy-config=/etc/quay-virtual-repos/config.json
+```
+
+To keep the schedule off until the first sync is done, add
+`spec.suspend: true` to the same patch. A suspended CronJob can still be
+started by hand.
 
 ## 4. Secrets, then apply
 
@@ -70,28 +127,117 @@ oc create secret generic quay-registry-sync-credentials -n $NS \
   --from-literal=dest-username='REPLACE'   --from-literal=dest-password='REPLACE'
 ```
 
-## 5. First run
+With application tokens both user names are `'$app'`, in single quotes, and
+the passwords are the tokens.
 
-Do not wait for the schedule. Keep the `quay-registry-sync-` prefix on the job
-name, because the `RegistrySyncFailed` alert matches on it.
+## 5. Compare first
+
+A compare run copies nothing and shows how much a sync would copy. Make a
+one-off job from the CronJob with the mode changed. Keep the
+`quay-registry-sync-` prefix on the job name, because the
+`RegistrySyncFailed` alert matches on it.
+
+```bash
+JOB=quay-registry-sync-manual-$(date +%s)
+oc create job -n $NS --from=cronjob/quay-registry-sync $JOB --dry-run=client -o yaml \
+  | sed 's/--mode=sync/--mode=compare/; s/backoffLimit: 1/backoffLimit: 0/' | oc apply -f -
+oc wait -n $NS --for=condition=Ready pod -l job-name=$JOB --timeout=120s
+oc logs -n $NS -f job/$JOB | tail -40
+```
+
+The last line is the `summary`. `missing` is the number of images a sync
+would copy, `changed` the number of tag mismatches, and `extraOnDest` the
+tags only the destination has. As a guide, comparing 489 repositories and
+1,770 tags between two Quay registries took 48 seconds with
+`--concurrency=2`.
+
+A compare run that finds differences ends with exit code 2, so its job shows
+Failed. Delete it when you have read it, or the `RegistrySyncFailed` alert
+stays on:
+
+```bash
+oc delete job -n $NS $JOB
+```
+
+## 6. First sync
+
+Do not wait for the schedule:
 
 ```bash
 JOB=quay-registry-sync-manual-$(date +%s)
 oc create job -n $NS --from=cronjob/quay-registry-sync $JOB
-oc logs -n $NS -f job/$JOB
+oc wait -n $NS --for=condition=Ready pod -l job-name=$JOB --timeout=120s
+oc logs -n $NS -f job/$JOB \
+  | grep -E '"msg":"(summary|copied|copy failed|proxy config[^"]*|run failed)"' | cut -c1-300
 ```
 
-The last log line is the summary. `failed: 0` and a Complete job mean the
-registries match. Exit codes are in the [reference](reference.md#reading-the-result).
+One `copied` line is written per image. The last line is the `summary`:
+`failed: 0`, `skipped: 0` and a Complete job mean the registries match. Exit
+codes and log messages are in the [reference](reference.md#reading-the-result).
 
 Run it the same way after each mirroring session.
 
-## 6. Alerts
+### A large first fill
+
+The first sync of a registry that already holds many images is different
+from the weekly run that follows. Plan for it:
+
+| Topic | What to know |
+|---|---|
+| Space | Check the destination has room for everything the source holds before you start |
+| Load | Each copy is one `skopeo copy --all --preserve-digests`, `--copy-concurrency` at a time. For a small destination, such as a single-worker Quay, start with `--copy-concurrency=1` and `--concurrency=2` |
+| A trial run | `--max-copies=N` copies N images and stops. Images are then left over, so the run exits 3. The Job retries once (`backoffLimit: 1`), which copies up to another N, and shows Failed if images are still left over. That is the expected end of a capped run. Delete the job afterwards |
+| Time limit | A job may run for 12 hours (`activeDeadlineSeconds: 43200`), counted from its start and across the retry. After that it ends Failed with reason `DeadlineExceeded` |
+| Stopping | `oc delete job -n $NS $JOB`. The job only adds, so images already copied stay and the next run carries on from there |
+
+Hitting the time limit loses nothing, because the next run continues. To let
+a running job go on for longer, raise its limit (here to 24 hours):
+
+```bash
+oc get job -n $NS $JOB -o jsonpath='{"started "}{.status.startTime}{"  limit in seconds "}{.spec.activeDeadlineSeconds}{"\n"}'
+oc patch job -n $NS $JOB --type merge -p '{"spec":{"activeDeadlineSeconds":86400}}'
+```
+
+Kubernetes 1.33 allows this field to change on a running Job. The patch has
+not yet been tried by this project on a live cluster. To change the limit
+for every run instead, patch `activeDeadlineSeconds` in the job template of
+your overlay.
+
+As a guide, in one first fill with one copy at a time the first images took
+between 5 and 46 seconds each.
+
+## 7. Jobs started by hand belong to the CronJob
+
+`oc create job --from=cronjob/...` writes the CronJob into the new Job as its
+owner, and the CronJob controller handles every Job it owns. This is how
+Kubernetes 1.33 (OpenShift 4.20) behaves. It was read in the source of
+`kubectl create job` and of the CronJob controller, and has not yet been
+watched on a cluster by this project.
+
+| Consequence | Detail |
+|---|---|
+| History limits apply | The CronJob keeps its 3 newest successful and 5 newest failed Jobs (`successfulJobsHistoryLimit`, `failedJobsHistoryLimit`). Older ones are deleted with their logs, hand runs included, even before `ttlSecondsAfterFinished` (30 days) is over |
+| A successful hand run counts | It sets `status.lastSuccessfulTime` of the CronJob, also while the CronJob is suspended |
+| A hand run does not block the schedule | A running hand run is not on the CronJob's active list, so `concurrencyPolicy: Forbid` does not hold back a scheduled run. Two runs at once are safe, because the job only adds, but they double the load |
+| A warning event | `oc describe cronjob` shows `UnexpectedJob` for a hand run. It is harmless |
+| Deleting the CronJob deletes its Jobs | A running one included. `oc apply` of a changed CronJob deletes nothing |
+
+## 8. Alerts
 
 The monitoring component (included by both overlays) needs user workload
 monitoring. It loads two rules:
 
 | Alert | Fires when |
 |---|---|
-| `RegistrySyncFailed` | a run failed, including a tag mismatch |
-| `RegistrySyncStale` | no successful scheduled run for 8 days |
+| `RegistrySyncFailed` | a Job whose name starts with `quay-registry-sync-` has failed, including a tag mismatch |
+| `RegistrySyncStale` | the CronJob's last successful run is more than 8 days old |
+
+- `RegistrySyncFailed` stays on for as long as the failed Job exists. That
+  includes a compare run that found differences and a capped run that left
+  images over. Delete the Job to clear it.
+- `RegistrySyncStale` reads `status.lastSuccessfulTime`, which a successful
+  hand run also sets. With the schedule suspended it therefore fires 8 days
+  after the last successful hand run. Before the first successful run there
+  is no value and it cannot fire.
+- An overlay that renames the CronJob, for example with `namePrefix`, must
+  patch both alert expressions, because they match on the name.

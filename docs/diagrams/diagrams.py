@@ -554,7 +554,31 @@ def sync():
     return d
 
 
-ALL = [sync]
+def publish():
+    d = Doc("publish", "Proxy config", "The proxy config travels with the images",
+            "Pushed only after a clean sync, so a second proxy never learns of an organisation before its images arrive.", 600)
+    d.node(40, 178, 230, 140, "First proxy config", ["The config.json of the proxy", "in front of the main registry."],
+           tone="teal", kind="--proxy-config", mono=["virtualRepos"])
+    d.node(370, 178, 280, 140, "quay-registry-sync", ["After a clean sync, packs", "config.json as a one-file image", "and pushes it."],
+           tone="green", kind="--publish-proxy-config", mono=["org/repository:tag"])
+    b = d.store(790, 186, 210, 124, "Backup registry", ["holds the config image"], "violet", "replaced when changed")
+    d.node(790, 384, 210, 116, "Second proxy", ["A job beside it reads the", "image back and keeps only", "virtualRepos."],
+           kind="in front of the backup")
+    d.arrow([(272, 248), (368, 248)], "teal", label="reads", sw=1.7)
+    d.arrow([(650, b[2]), (b[0], b[2])], "green", label="pushes", sw=1.8)
+    d.arrow([(895, b[4]), (895, 382)], "violet", label="reads back", sw=1.7)
+    d.note(40, 400, "One file, one layer",
+           "The image holds exactly one file, config.json. It is built the same way every time, so its digest "
+           "changes only when the file changes, and an unchanged config is not pushed again.", 560, "green")
+    d.caps(40, 516, "When it is published", TEXT3, 9.5)
+    rules = [("clean sync", "published, or already there", "green"), ("exit 3", "not published: images left over, failed or in conflict", "red"),
+             ("compare", "nothing is pushed; reported as a difference", "violet"), ("push failed", "the run ends with exit 1", "red")]
+    for i, (code, s, tone) in enumerate(rules):
+        d.chip(40 if i % 2 == 0 else 440, 530 + (i // 2) * 28, code, tone, text=s)
+    return d
+
+
+ALL = [sync, publish]
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
