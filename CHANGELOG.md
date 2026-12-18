@@ -28,6 +28,10 @@ All notable changes to this project are recorded here. The format follows
   messages, the summary counts and common errors from Quay, and has a second
   diagram, `docs/diagrams/publish.svg`, of how the proxy config travels.
   Comments in the CronJob manifest say the same; no object changes.
+- Docs: the two login checks in the install guide are now two blocks, so a
+  pasted block cannot feed the second command to the first one's password
+  prompt, and the guide says why a token login is safer than a password on
+  Quay.
 
 ## [1.1.0] - not yet released
 

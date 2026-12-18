@@ -57,6 +57,14 @@ quotes so the shell does not expand it. A Quay that signs users in through
 OIDC gives them no password, so there an application token or a robot account
 is the only choice.
 
+A token has one more advantage on a Quay that keeps its own passwords. Quay
+counts failed password logins per account, and after each one it refuses
+every password login for that account for a time that grows with each
+failure, the right password included (it answers `429`). One client with an
+old password can so keep a service account closed. Logins with an
+application token or a robot token are not counted and not refused in this
+way (read in the Quay 3.12 source).
+
 The catalog lists what a login can see. A repository the source login cannot
 read is therefore not compared at all, and nothing reports it.
 
@@ -65,8 +73,17 @@ that will go into the Secret:
 
 ```bash
 skopeo login -u '$app' quay.apps.example.com
+```
+
+Paste the token at the `Password:` prompt. Then, as a paste of its own:
+
+```bash
 skopeo login -u '$app' mirror.example.com:8443
 ```
+
+A command that asks a question is the last line of its block in these
+guides. Many server terminals hand a pasted block to the shell one line at a
+time, and a waiting prompt then takes the next pasted line as its answer.
 
 ## 3. Choose an overlay and set your values
 
