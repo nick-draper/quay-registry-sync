@@ -107,6 +107,73 @@ To keep the schedule off until the first sync is done, add
 `spec.suspend: true` to the same patch. A suspended CronJob can still be
 started by hand.
 
+### A name prefix for every object
+
+If your site wants a prefix on every object name, add one more overlay on top
+of the one you chose and apply that one instead. Kustomize renames the
+objects, but not the proxy's ConfigMap that the job mounts, because that
+belongs to the proxy's overlay, and not the names inside the two alert
+expressions. This example uses `acme-` on top of
+`overlays/with-quay-virtual-repos`, beside a proxy deployed with the same
+prefix; it rendered correctly with Kustomize 5.7.1.
+
+```yaml
+---
+# deploy/cluster/overlays/acme/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: acme-quay-virtual-repos
+namePrefix: acme-
+
+resources:
+  - ../with-quay-virtual-repos
+
+patches:
+  # The proxy's ConfigMap belongs to the proxy's overlay, so give its new name.
+  - target:
+      kind: CronJob
+      name: quay-registry-sync
+    patch: |-
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: quay-registry-sync
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                volumes:
+                  - name: proxy-config
+                    configMap:
+                      name: acme-quay-virtual-repos-config
+  # Both alerts match on the names of the CronJob and its jobs.
+  - target:
+      kind: PrometheusRule
+      name: quay-registry-sync-prometheus-rule
+    patch: |-
+      - op: test
+        path: /spec/groups/0/rules/0/alert
+        value: RegistrySyncFailed
+      - op: replace
+        path: /spec/groups/0/rules/0/expr
+        value: kube_job_failed{job_name=~"acme-quay-registry-sync-.*"} > 0
+      - op: test
+        path: /spec/groups/0/rules/1/alert
+        value: RegistrySyncStale
+      - op: replace
+        path: /spec/groups/0/rules/1/expr
+        value: time() - kube_cronjob_status_last_successful_time{cronjob="acme-quay-registry-sync"} > 691200
+...
+```
+
+The Secrets of step 4 are made by hand, so they keep the names the manifests
+refer to unless you patch those references too. With a prefix, the CronJob in
+every command below is `acme-quay-registry-sync`, and a job started by hand
+must be named `acme-quay-registry-sync-manual-...` for the failure alert to
+match it.
+
 ## 4. Secrets, then apply
 
 Use the namespace of your overlay (`quay-registry-sync`, or the proxy's).
@@ -186,6 +253,7 @@ from the weekly run that follows. Plan for it:
 |---|---|
 | Space | Check the destination has room for everything the source holds before you start |
 | Load | Each copy is one `skopeo copy --all --preserve-digests`, `--copy-concurrency` at a time. For a small destination, such as a single-worker Quay, start with `--copy-concurrency=1` and `--concurrency=2` |
+| A shared host | If the destination registry runs in a container on a host it shares with other services, give that container a memory and CPU limit before the first fill |
 | A trial run | `--max-copies=N` copies N images and stops. Images are then left over, so the run exits 3. The Job retries once (`backoffLimit: 1`), which copies up to another N, and shows Failed if images are still left over. That is the expected end of a capped run. Delete the job afterwards |
 | Time limit | A job may run for 12 hours (`activeDeadlineSeconds: 43200`), counted from its start and across the retry. After that it ends Failed with reason `DeadlineExceeded` |
 | Stopping | `oc delete job -n $NS $JOB`. The job only adds, so images already copied stay and the next run carries on from there |
@@ -240,4 +308,5 @@ monitoring. It loads two rules:
   after the last successful hand run. Before the first successful run there
   is no value and it cannot fire.
 - An overlay that renames the CronJob, for example with `namePrefix`, must
-  patch both alert expressions, because they match on the name.
+  patch both alert expressions, because they match on the name
+  ([example](#a-name-prefix-for-every-object)).

@@ -23,7 +23,8 @@ All notable changes to this project are recorded here. The format follows
   tokens for the two logins, a compare run before the first sync, a large
   first fill (throttles, a capped trial run, the 12 hour job limit and how to
   extend a running job), and how a job started by hand counts for the
-  CronJob's history limits and for both alerts. The reference lists the log
+  CronJob's history limits and for both alerts, and has a tested overlay for
+  sites that prefix every object name. The reference lists the log
   messages, the summary counts and common errors from Quay, and has a second
   diagram, `docs/diagrams/publish.svg`, of how the proxy config travels.
   Comments in the CronJob manifest say the same; no object changes.
