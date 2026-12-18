@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - not yet released
+
+### Added
+
+- `--publish-proxy-config` (`SYNC_PUBLISH_PROXY_CONFIG`): after a clean sync
+  the `--proxy-config` file is pushed to the destination as a one-file image,
+  so a second quay-virtual-repos proxy can follow the first one's virtual
+  repository list. Not pushed after a run that left images uncopied or in
+  conflict, and not pushed again while the file is unchanged.
+
 ## [1.0.0] - not yet released
 
 First release as its own project. The code was developed as the sync job of
@@ -41,5 +51,6 @@ moved here unchanged in behaviour.
 - Hand-run jobs should be named `quay-registry-sync-manual-<time>` so the
   `RegistrySyncFailed` alert matches them.
 
-[Unreleased]: https://github.com/nick-draper/quay-registry-sync/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/nick-draper/quay-registry-sync/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/nick-draper/quay-registry-sync/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/nick-draper/quay-registry-sync/releases/tag/v1.0.0

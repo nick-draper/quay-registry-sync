@@ -74,7 +74,7 @@ quay-registry-sync --mode sync \
 Images are published for each release, by exact version (there is no `latest`):
 
 ```
-ghcr.io/nick-draper/quay-registry-sync:1.0.0
+ghcr.io/nick-draper/quay-registry-sync:1.1.0
 ```
 
 On OpenShift it runs as a weekly CronJob that you can also start by hand:
@@ -91,6 +91,11 @@ projects are independent, but they fit together: give this job the proxy's
 config file with `--proxy-config` and it syncs every organisation the proxy
 serves, so adding a version to the proxy is the only edit.
 `deploy/cluster/overlays/with-quay-virtual-repos` is set up that way.
+
+A second proxy in front of the destination registry can follow the first one:
+with `--publish-proxy-config` the job also pushes that config file to the
+destination as a one-file image after each clean sync. See
+[Publishing the proxy config](docs/reference.md#publishing-the-proxy-config).
 
 ## Documentation
 

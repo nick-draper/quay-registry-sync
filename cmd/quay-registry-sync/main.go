@@ -40,6 +40,7 @@ func main() {
 		overwrite   = flag.Bool("overwrite-changed", os.Getenv("SYNC_OVERWRITE_CHANGED") == "true", "one-way sync: repoint a destination tag that differs from the source. Off by default: the sync only adds tags, and a tag mismatch is flagged and left alone")
 		namespaces  = flag.String("orgs", os.Getenv("SYNC_ORGS"), "comma-separated organisations to sync, added to those in --proxy-config")
 		vrepoConfig = flag.String("proxy-config", os.Getenv("SYNC_PROXY_CONFIG"), "optional quay-virtual-repos config.json; every organisation it names is synced")
+		publish     = flag.String("publish-proxy-config", os.Getenv("SYNC_PUBLISH_PROXY_CONFIG"), "org/repository:tag on the destination; after a sync with nothing failed or left over, the --proxy-config file is pushed there as a one-file image, for a second proxy to follow")
 		reposFile   = flag.String("repos-file", os.Getenv("SYNC_REPOS_FILE"), "file with one repository path per line; skips the registry catalog")
 		report      = flag.String("report", os.Getenv("SYNC_REPORT"), "write the JSON report here")
 		caFile      = flag.String("ca-file", os.Getenv("SYNC_CA_FILE"), "extra PEM CA bundle for the compare requests")
@@ -84,6 +85,11 @@ func main() {
 		fail("source and dest are the same registry")
 	}
 
+	if *publish != "" && *vrepoConfig == "" {
+		fail("--publish-proxy-config needs --proxy-config")
+	}
+	var proxyConfig []byte
+
 	nsSet := map[string]struct{}{}
 	for _, n := range strings.Split(*namespaces, ",") {
 		if n = strings.TrimSpace(n); n != "" {
@@ -102,6 +108,7 @@ func main() {
 		for _, n := range orgs {
 			nsSet[n] = struct{}{}
 		}
+		proxyConfig = data
 	}
 	var nsList []string
 	for n := range nsSet {
@@ -168,6 +175,35 @@ func main() {
 		"copied", rep.Copied, "failed", rep.Failed, "skipped", rep.Skipped,
 		"seconds", int(rep.Finished.Sub(rep.Started).Seconds()))
 
+	// The proxy config travels last, and only after a clean run: a second
+	// proxy that follows it must never learn of an organisation before its
+	// images are there.
+	publishFailed := false
+	if *publish != "" && runErr == nil {
+		clean := rep.Failed == 0 && rep.Skipped == 0 && rep.Conflicts == 0
+		switch {
+		case opts.Sync && !clean:
+			log.Warn("proxy config not published", "reason", "the run left images uncopied or in conflict", "ref", *publish)
+		default:
+			var sk *regsync.Skopeo
+			if opts.Sync {
+				sk, _ = opts.Copier.(*regsync.Skopeo)
+			}
+			res, err := regsync.PublishConfig(ctx, dst, sk, *publish, proxyConfig, os.TempDir(), opts.Sync)
+			switch {
+			case err != nil:
+				publishFailed = true
+				log.Error("proxy config not published", "ref", *publish, "err", err)
+			case !res.Changed:
+				log.Info("proxy config already published", "ref", res.Ref, "digest", res.Digest)
+			case opts.Sync:
+				log.Info("proxy config published", "ref", res.Ref, "digest", res.Digest)
+			default:
+				log.Info("difference", "kind", "proxy-config", "ref", res.Ref, "wanted", res.Digest, "note", "a sync run would publish the proxy config")
+			}
+		}
+	}
+
 	switch {
 	case runErr != nil:
 		log.Error("run failed", "err", runErr)
@@ -178,6 +214,9 @@ func main() {
 	case opts.Sync && (rep.Failed > 0 || rep.Skipped > 0 || rep.Conflicts > 0):
 		os.Remove(authFileOf(opts))
 		os.Exit(3)
+	case publishFailed:
+		os.Remove(authFileOf(opts))
+		os.Exit(1)
 	}
 }
 

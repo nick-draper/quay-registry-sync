@@ -1,5 +1,5 @@
 # Publishes a release when a version tag is pushed:
-#   git tag v1.0.0 && git push origin v1.0.0
+#   git tag v1.1.0 && git push origin v1.1.0
 #
 # It checks that the tag matches the version in the Containerfile, runs the
 # tests, pushes the image to the GitHub container registry (exact version

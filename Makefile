@@ -1,5 +1,5 @@
 # quay-registry-sync: common tasks. `make help` lists them.
-VERSION      ?= 1.0.0
+VERSION      ?= 1.1.0
 IMAGE        ?= quay-registry-sync
 ENGINE       ?= $(shell command -v podman >/dev/null 2>&1 && echo podman || echo docker)
 BASE_REGISTRY ?= registry.access.redhat.com/ubi9

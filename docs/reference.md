@@ -38,6 +38,7 @@ Each flag also reads an environment variable, shown beside it.
 | `--mode` | `SYNC_MODE` | `compare` | `compare` (report only) or `sync` (copy what is missing) |
 | `--orgs` | `SYNC_ORGS` | | comma-separated organisations to sync |
 | `--proxy-config` | `SYNC_PROXY_CONFIG` | | a quay-virtual-repos `config.json`; every organisation under `virtualRepos` is added to `--orgs` |
+| `--publish-proxy-config` | `SYNC_PUBLISH_PROXY_CONFIG` | | `org/repository:tag` on the destination; after a clean sync the `--proxy-config` file is pushed there as a one-file image. See [Publishing the proxy config](#publishing-the-proxy-config) |
 | `--repos-file` | `SYNC_REPOS_FILE` | | file with one repository path per line; skips the registry catalog |
 | `--two-way` | `SYNC_TWO_WAY=true` | off | also copy destination-only images back to the source |
 | `--overwrite-changed` | `SYNC_OVERWRITE_CHANGED=true` | off | repoint a destination tag that differs from the source |
@@ -50,6 +51,39 @@ Each flag also reads an environment variable, shown beside it.
 | `--copy-timeout` | | `30m` | time limit for one image copy |
 | `--insecure` | | off | allow plain HTTP and unverified TLS (tests only) |
 | `--version` | | | print the version and exit |
+
+## Publishing the proxy config
+
+A second quay-virtual-repos proxy in front of the destination registry needs
+the same virtual repository list as the first one. With
+`--publish-proxy-config=platform/quay-virtual-repos-config:current` the job
+carries that list across with the images:
+
+- After a sync run in which nothing failed, was left over by `--max-copies`,
+  or conflicted, the file given with `--proxy-config` is packed as a
+  one-layer image holding exactly one file, `config.json`, and pushed to that
+  repository on the destination. The destination login needs write there.
+- The image is built the same way every time, so its digest changes only when
+  the file changes. An unchanged config is not pushed again
+  (`proxy config already published`).
+- A run that ends with exit 3 does not publish (`proxy config not
+  published`). The second proxy therefore never learns of an organisation
+  before its images have arrived.
+- `--mode compare` pushes nothing and logs a `difference` of kind
+  `proxy-config` when a sync would publish.
+- A failed push ends the run with exit 1.
+
+This tag is the one place the job replaces a tag on the destination. Reading
+it back on the other side takes skopeo and tar:
+
+```bash
+skopeo copy docker://mirror.example.com:8443/platform/quay-virtual-repos-config:current dir:/tmp/cfg
+layer=$(grep -o '"layers":\[{[^]]*' /tmp/cfg/manifest.json | grep -o 'sha256:[0-9a-f]\{64\}' | head -1)
+tar -xzf /tmp/cfg/${layer#sha256:} -C /tmp/cfg config.json
+```
+
+The second proxy's own `upstream` differs from the first one's, so take only
+`virtualRepos` from the published file.
 
 ## Credentials
 
