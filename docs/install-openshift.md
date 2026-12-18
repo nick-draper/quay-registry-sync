@@ -12,8 +12,8 @@ is down (normally the backup registry itself):
 
 ```bash
 skopeo copy --all --preserve-digests \
-  docker://ghcr.io/nick-draper/quay-registry-sync:1.1.0 \
-  docker://mirror.example.com:8443/platform/quay-registry-sync:1.1.0
+  docker://ghcr.io/nick-draper/quay-registry-sync:1.1.1 \
+  docker://mirror.example.com:8443/platform/quay-registry-sync:1.1.1
 ```
 
 To build it yourself, including in a disconnected environment, see

@@ -24,6 +24,7 @@ type fakeReg struct {
 	repos map[string]map[string]string
 	heads int
 	fail  map[string]bool // repo -> 500 on tag list
+	quay  bool            // like Quay: catalog scope refused with 400, catalog served for a login token
 }
 
 func newFakeReg(t *testing.T) *fakeReg {
@@ -72,6 +73,10 @@ func (f *fakeReg) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(401)
 			return
 		}
+		if f.quay && strings.HasPrefix(r.URL.Query().Get("scope"), "registry:") {
+			w.WriteHeader(400)
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{"token": "t:" + r.URL.Query().Get("scope"), "expires_in": 300})
 		return
 	}
@@ -79,7 +84,11 @@ func (f *fakeReg) serve(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, "/v2/")
 	switch {
 	case rest == "_catalog":
-		if auth != "Bearer t:registry:catalog:*" {
+		want := "Bearer t:registry:catalog:*"
+		if f.quay {
+			want = "Bearer t:"
+		}
+		if auth != want {
 			w.WriteHeader(401)
 			return
 		}
@@ -315,5 +324,21 @@ func TestReposFileSkipsCatalog(t *testing.T) {
 	rep, err := Run(context.Background(), e.opts)
 	if err != nil || rep.Repos != 1 || rep.Missing != 5 {
 		t.Fatalf("err=%v repos=%d missing=%d", err, rep.Repos, rep.Missing)
+	}
+}
+
+// Quay rejects the catalog scope with 400 and lists the catalog for a plain
+// login token. The run must find the same repositories as on a registry that
+// wants the scope.
+func TestCatalogOnQuayUsesALoginToken(t *testing.T) {
+	e := newEnv(t)
+	e.src.quay, e.dst.quay = true, true
+	e.opts.TwoWay = true
+	rep, err := Run(context.Background(), e.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Repos != 3 {
+		t.Fatalf("found %d repositories on Quay; want 3", rep.Repos)
 	}
 }

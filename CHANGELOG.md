@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - not yet released
+
+### Fixed
+
+- Listing repositories on Quay. The tool asked the token endpoint for the
+  scope `registry:catalog:*`, which Quay rejects with 400, so every run that
+  discovers repositories from `--orgs` or `--proxy-config` stopped with
+  `token request status 400`. When the scope is refused the catalog is now
+  listed with a plain login token, which is what Quay expects.
+
 ## [1.1.0] - not yet released
 
 ### Added

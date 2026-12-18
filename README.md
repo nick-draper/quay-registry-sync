@@ -74,7 +74,7 @@ quay-registry-sync --mode sync \
 Images are published for each release, by exact version (there is no `latest`):
 
 ```
-ghcr.io/nick-draper/quay-registry-sync:1.1.0
+ghcr.io/nick-draper/quay-registry-sync:1.1.1
 ```
 
 On OpenShift it runs as a weekly CronJob that you can also start by hand:

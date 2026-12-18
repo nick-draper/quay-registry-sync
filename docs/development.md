@@ -61,15 +61,15 @@ and an image build on every pull request.
 | Builder image | `ubi9/go-toolset:1.27.4-1797222830` | `ARG GO_TOOLSET_TAG` |
 | Runtime image | `ubi9/skopeo:9.9-1797341472` | `ARG SKOPEO_TAG` |
 | Go toolchain | `go1.27.4` (`GOTOOLCHAIN=local`, never downloads) | `toolchain` line in `go.mod` |
-| Release version | `1.1.0` | `ARG APP_VERSION`; `VERSION` in the `Makefile`; `images:` in the `kustomization.yaml` files |
+| Release version | `1.1.1` | `ARG APP_VERSION`; `VERSION` in the `Makefile`; `images:` in the `kustomization.yaml` files |
 
 `go vet` and all unit tests run inside the build, so a failing test stops it:
 
 ```bash
 ./build/check-base-tags.sh          # pinned vs newest tags; bump the ARGs if newer
 podman build --platform linux/amd64 \
-  -t mirror.example.com:8443/platform/quay-registry-sync:1.1.0 -f build/Containerfile .
-podman run --rm mirror.example.com:8443/platform/quay-registry-sync:1.1.0 --version   # 1.1.0
+  -t mirror.example.com:8443/platform/quay-registry-sync:1.1.1 -f build/Containerfile .
+podman run --rm mirror.example.com:8443/platform/quay-registry-sync:1.1.1 --version   # 1.1.1
 ```
 
 ## Diagram
