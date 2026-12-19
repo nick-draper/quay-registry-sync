@@ -129,7 +129,9 @@ func (r *Registry) token(ctx context.Context, scope string) (string, error) {
 	if svc != "" {
 		q.Set("service", svc)
 	}
-	q.Set("scope", scope)
+	if scope != "" {
+		q.Set("scope", scope)
+	}
 	u.RawQuery = q.Encode()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if r.User != "" {
@@ -143,6 +145,9 @@ func (r *Registry) token(ctx context.Context, scope string) (string, error) {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return "", fmt.Errorf("%s: login refused for user %q (status %d)", r.Name, r.User, resp.StatusCode)
+	}
+	if resp.StatusCode == http.StatusBadRequest {
+		return "", fmt.Errorf("%s: token request for scope %q: %w", r.Name, scope, errScopeRefused)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s: token request status %d", r.Name, resp.StatusCode)
@@ -210,12 +215,29 @@ func (r *Registry) do(ctx context.Context, method, rawURL, scope string) (*http.
 	return nil, fmt.Errorf("%s: %s %s: %w", r.Name, method, rawURL, lastErr)
 }
 
+// errScopeRefused means the token endpoint answered 400 Bad Request, which is
+// how Quay rejects a scope it does not know.
+var errScopeRefused = errors.New("token endpoint refused the scope (status 400)")
+
+// catalogScope is the scope the distribution registry wants for /v2/_catalog.
+const catalogScope = "registry:catalog:*"
+
 // Catalog lists every repository the user can see. It follows pagination.
+//
+// The distribution registry wants a token with the catalog scope. Quay
+// rejects that scope and lists the catalog for a plain login token instead,
+// so when the scope is refused the listing is done with a token that has no
+// scope.
 func (r *Registry) Catalog(ctx context.Context) ([]string, error) {
 	next := r.Base.String() + "/v2/_catalog?n=100"
+	scope := catalogScope
 	var all []string
 	for page := 0; next != "" && page < 10000; page++ {
-		resp, err := r.do(ctx, http.MethodGet, next, "registry:catalog:*")
+		resp, err := r.do(ctx, http.MethodGet, next, scope)
+		if errors.Is(err, errScopeRefused) && scope != "" {
+			scope = ""
+			resp, err = r.do(ctx, http.MethodGet, next, scope)
+		}
 		if err != nil {
 			return nil, err
 		}

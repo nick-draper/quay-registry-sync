@@ -24,8 +24,13 @@ identical on both and a node can pull the same image from either.
 - Tags that are a 64-character hex digest (a common convention for images
   mirrored without a tag) are matched by name, with no manifest requests.
 - Repository discovery uses the registry catalog (`/v2/_catalog`). If a
-  registry does not offer one to the sync user, give `--repos-file`.
+  registry does not offer one to the sync user, give `--repos-file`. The
+  catalog lists only what the login can see, so a repository the source login
+  cannot read is not compared. On Quay the catalog is read with a plain login
+  token, because Quay refuses the catalog scope with status 400.
 - Organisations are not created: create a new one on **both** registries.
+- Each copy is retried up to three times by skopeo and may take up to
+  `--copy-timeout`.
 
 ## Flags
 
@@ -38,6 +43,7 @@ Each flag also reads an environment variable, shown beside it.
 | `--mode` | `SYNC_MODE` | `compare` | `compare` (report only) or `sync` (copy what is missing) |
 | `--orgs` | `SYNC_ORGS` | | comma-separated organisations to sync |
 | `--proxy-config` | `SYNC_PROXY_CONFIG` | | a quay-virtual-repos `config.json`; every organisation under `virtualRepos` is added to `--orgs` |
+| `--publish-proxy-config` | `SYNC_PUBLISH_PROXY_CONFIG` | | `org/repository:tag` on the destination; after a clean sync the `--proxy-config` file is pushed there as a one-file image. See [Publishing the proxy config](#publishing-the-proxy-config) |
 | `--repos-file` | `SYNC_REPOS_FILE` | | file with one repository path per line; skips the registry catalog |
 | `--two-way` | `SYNC_TWO_WAY=true` | off | also copy destination-only images back to the source |
 | `--overwrite-changed` | `SYNC_OVERWRITE_CHANGED=true` | off | repoint a destination tag that differs from the source |
@@ -51,6 +57,48 @@ Each flag also reads an environment variable, shown beside it.
 | `--insecure` | | off | allow plain HTTP and unverified TLS (tests only) |
 | `--version` | | | print the version and exit |
 
+## Publishing the proxy config
+
+![After a clean sync the job pushes the proxy config to the backup registry as a one-file image, and a job beside the second proxy reads it back](diagrams/publish.svg)
+
+A second quay-virtual-repos proxy in front of the destination registry needs
+the same virtual repository list as the first one. With
+`--publish-proxy-config=platform/quay-virtual-repos-config:current` the job
+carries that list across with the images:
+
+- After a sync run in which nothing failed, was left over by `--max-copies`,
+  or conflicted, the file given with `--proxy-config` is packed as a
+  one-layer image holding exactly one file, `config.json`, and pushed to that
+  repository on the destination. The destination login needs write there.
+- The image is built the same way every time, so its digest changes only when
+  the file changes. An unchanged config is not pushed again
+  (`proxy config already published`).
+- A run that ends with exit 3 does not publish (`proxy config not
+  published`). The second proxy therefore never learns of an organisation
+  before its images have arrived.
+- `--mode compare` pushes nothing and logs a `difference` of kind
+  `proxy-config` when a sync would publish.
+- A failed push ends the run with exit 1.
+
+This tag is the one place the job replaces a tag on the destination. Reading
+it back on the other side takes skopeo and tar:
+
+```bash
+skopeo copy docker://mirror.example.com:8443/platform/quay-virtual-repos-config:current dir:/tmp/cfg
+layer=$(grep -o '"layers":\[{[^]]*' /tmp/cfg/manifest.json | grep -o 'sha256:[0-9a-f]\{64\}' | head -1)
+tar -xzf /tmp/cfg/${layer#sha256:} -C /tmp/cfg config.json
+```
+
+The second proxy's own `upstream` differs from the first one's, so take only
+`virtualRepos` from the published file. This project does not ship the job
+that reads the config back: run the commands above from a timer on the second
+proxy's host, with a login that can read that one repository. Until the first
+clean sync has published, reading the tag answers `unauthorized`, which is how
+Quay reports a repository that does not exist yet.
+
+Create the organisation of that repository on the destination before the
+first sync, like any other, and give the destination login write there.
+
 ## Credentials
 
 Logins come from the environment only, never from flags:
@@ -60,8 +108,12 @@ Logins come from the environment only, never from flags:
 | `SYNC_SOURCE_USERNAME`, `SYNC_SOURCE_PASSWORD` | read on every synced organisation |
 | `SYNC_DEST_USERNAME`, `SYNC_DEST_PASSWORD` | write and repository-create on every synced organisation |
 
-For Quay, a robot account or an application token works. Prove each login
-against its registry directly (`skopeo login`) before the first run.
+For Quay, a robot account or an application token works. With an application
+token the user name is the literal `$app` and the password is the token. Runs
+between two Quay registries have used application tokens on both sides. What
+each login needs in Quay is in the
+[install guide](install-openshift.md#2-logins). Prove each login against its
+registry directly (`skopeo login`) before the first run.
 
 ## Reading the result
 
@@ -70,12 +122,59 @@ against its registry directly (`skopeo login`) before the first run.
 | 0 | registries are in sync | Complete |
 | 1 | the run itself failed (login, network, bad flags) | Failed |
 | 2 | `--mode compare` found differences | Failed |
-| 3 | sync finished but differences remain: failed copies or tag mismatches | Failed |
+| 3 | sync finished but differences remain: failed copies, tag mismatches, images left over by `--max-copies`, or a run that was stopped | Failed |
 
-The log is one JSON object per line. The last line is the `summary`, with
-counts for repositories, tags compared, in sync, missing, changed, extra,
-copied, failed and skipped. `--report` writes the same counts plus every
-action to a file.
+The shipped Job retries once (`backoffLimit: 1`), so a run that ends with
+an error code is run a second time before the Job shows Failed.
+
+The log is one JSON object per line, with the message in `msg`:
+
+| `msg` | Level | Meaning |
+|---|---|---|
+| `comparing` | INFO | The start of a run: both registries, the organisations and the number of repositories found |
+| `copied` | INFO | One image was copied. Carries `repo`, `tag` and `seconds` |
+| `copy failed` | ERROR | One image could not be copied after skopeo's retries. `err` holds the last line of skopeo's error |
+| `difference` | INFO | Something differs and this run did not copy it. `kind` is `missing`, `extra` or `proxy-config`, and `note` says why, for example `over --max-copies for this run` |
+| `tag mismatch` | WARN | A tag points at different images on the two registries. Carries both digests. Never repaired by the job |
+| `summary` | INFO | The counts of the run, as below |
+| `proxy config published` | INFO | The proxy config was pushed after a clean sync |
+| `proxy config already published` | INFO | The destination already holds this config |
+| `proxy config not published` | WARN or ERROR | WARN: the run left images uncopied or in conflict. ERROR: the push failed |
+| `run failed` | ERROR | The run stopped with exit code 1. `err` holds the reason |
+
+The `summary` line carries these counts. `--report` writes the same counts
+plus every action to a file.
+
+| Field | Meaning |
+|---|---|
+| `repos`, `tagsCompared` | Repositories and tags looked at |
+| `inSync` | Tags that are the same on both registries |
+| `missing` | Tags the destination does not have. This is what a sync copies |
+| `changed` | Tags that point at different images (tag mismatches) |
+| `extraOnDest` | Tags only the destination has. Reported and left alone |
+| `conflicts` | With `--two-way`: tags that differ and are never overwritten |
+| `copied`, `failed`, `skipped` | What a sync run did. `skipped` counts tag mismatches, images over `--max-copies`, and images not reached when the run was stopped |
+| `seconds` | Length of the run |
+
+To watch a run without the `difference` lines:
+
+```bash
+oc logs -n quay-registry-sync -f job/JOB \
+  | grep -E '"msg":"(summary|copied|copy failed|proxy config[^"]*|run failed)"' | cut -c1-300
+```
 
 A `tag mismatch` line names the repository, the tag and both digests. Decide
 which side is right, fix it by hand, and run the job again.
+
+`extraOnDest` is not an error. One possible cause is an earlier copy made by
+hand under another tag name. The job then copies the image again under the
+source's tag name and leaves the old tag in place.
+
+Common errors from Quay:
+
+| Error | Cause |
+|---|---|
+| `token request status 400` in version 1.1.0 or older | Quay refuses the catalog scope. Fixed in 1.1.1 |
+| `login refused for user` | Wrong user name or secret. An application token needs the user name `$app` |
+| `authentication required` in a `copy failed` line | Seen when the organisation does not exist on the destination. Also check that the destination login is in a team with the Creator role and Write |
+| A repository that exists is never compared | The source login cannot read it, so the catalog does not list it |

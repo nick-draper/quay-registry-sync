@@ -23,7 +23,7 @@ components:
 images:
   - name: quay-registry-sync
     newName: mirror.example.com:8443/platform/quay-registry-sync
-    newTag: "1.0.0"
+    newTag: "1.1.1"
 
 patches:
   # The proxy's namespace is not this job's to create or change.

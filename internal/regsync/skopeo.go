@@ -56,6 +56,31 @@ func (s *Skopeo) Copy(ctx context.Context, srcRef, dstRef string) error {
 	return nil
 }
 
+// Push uploads an image from a skopeo `dir:` folder to dstRef (host/repo:tag).
+func (s *Skopeo) Push(ctx context.Context, dir, dstRef string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	args := []string{"copy", "--retry-times", fmt.Sprint(s.Retries)}
+	if s.AuthFile != "" {
+		args = append(args, "--authfile", s.AuthFile)
+	}
+	if !s.TLSVerify {
+		args = append(args, "--dest-tls-verify=false")
+	}
+	args = append(args, "dir:"+dir, "docker://"+dstRef)
+	cmd := exec.CommandContext(ctx, s.Path, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if i := strings.LastIndex(msg, "\n"); i >= 0 {
+			msg = msg[i+1:]
+		}
+		return fmt.Errorf("skopeo copy: %v: %s", err, msg)
+	}
+	return nil
+}
+
 // WriteAuthFile writes a containers auth.json for both registries, readable
 // only by this user, and returns its path.
 func WriteAuthFile(dir string, regs ...*Registry) (string, error) {

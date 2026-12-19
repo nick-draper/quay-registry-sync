@@ -61,21 +61,41 @@ and an image build on every pull request.
 | Builder image | `ubi9/go-toolset:1.27.4-1797222830` | `ARG GO_TOOLSET_TAG` |
 | Runtime image | `ubi9/skopeo:9.9-1797341472` | `ARG SKOPEO_TAG` |
 | Go toolchain | `go1.27.4` (`GOTOOLCHAIN=local`, never downloads) | `toolchain` line in `go.mod` |
-| Release version | `1.0.0` | `ARG APP_VERSION`; `VERSION` in the `Makefile`; `images:` in the `kustomization.yaml` files |
+| Release version | `1.1.1` | `ARG APP_VERSION`; `VERSION` in the `Makefile`; `images:` in the `kustomization.yaml` files |
 
 `go vet` and all unit tests run inside the build, so a failing test stops it:
 
 ```bash
 ./build/check-base-tags.sh          # pinned vs newest tags; bump the ARGs if newer
 podman build --platform linux/amd64 \
-  -t mirror.example.com:8443/platform/quay-registry-sync:1.0.0 -f build/Containerfile .
-podman run --rm mirror.example.com:8443/platform/quay-registry-sync:1.0.0 --version   # 1.0.0
+  -t mirror.example.com:8443/platform/quay-registry-sync:1.1.1 -f build/Containerfile .
+podman run --rm mirror.example.com:8443/platform/quay-registry-sync:1.1.1 --version   # 1.1.1
 ```
 
-## Diagram
+In a disconnected environment, mirror the two base images under their pinned
+tags first and name that registry in the build. This has been done from a
+workspace container on OpenShift, with only the source carried in:
 
-`docs/diagrams/sync.svg` is drawn by `docs/diagrams/diagrams.py` (standard
-library Python). Edit the script, run `make diagrams` and commit both.
+```bash
+podman build --platform linux/amd64 --authfile AUTHFILE \
+  --build-arg BASE_REGISTRY=mirror.example.com:8443/ubi/ubi9 --build-arg APP_VERSION=1.1.1 \
+  -t mirror.example.com:8443/platform/quay-registry-sync:1.1.1 -f build/Containerfile .
+podman push --authfile AUTHFILE mirror.example.com:8443/platform/quay-registry-sync:1.1.1
+```
+
+Where `podman run` cannot start a container, for example inside such a
+workspace, read the version from the image label instead:
+
+```bash
+skopeo inspect --authfile AUTHFILE --format '{{.Digest}} {{.Labels.version}}' \
+  docker://mirror.example.com:8443/platform/quay-registry-sync:1.1.1
+```
+
+## Diagrams
+
+`docs/diagrams/sync.svg` and `docs/diagrams/publish.svg` are drawn by
+`docs/diagrams/diagrams.py` (standard library Python). Edit the script, run
+`make diagrams` and commit the script and the SVG files.
 
 The script checks its own layout: it fails when cards overlap, a label sits on
 a card or an arrowhead, a connector runs through a card, or text does not fit

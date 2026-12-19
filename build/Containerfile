@@ -11,7 +11,7 @@ ARG BASE_REGISTRY=registry.access.redhat.com/ubi9
 # Keep in step with the image tag. Named APP_VERSION, not VERSION: the
 # go-toolset base image sets its own VERSION environment variable (the Go
 # version), which would win inside RUN.
-ARG APP_VERSION=1.0.0
+ARG APP_VERSION=1.1.1
 
 # ---------------------------------------------------------------------------
 # Build stage. Stdlib-only Go: no module downloads, so this builds cleanly in

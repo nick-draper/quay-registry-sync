@@ -144,6 +144,28 @@ run --mode compare --proxy-config "$WORK/proxy.json" >"$WORK/sync4.log" 2>&1
 check "--proxy-config finds the same organisations (exit 0)" test $? = 0
 check "both organisations were compared" grep -q '"orgs":\["team-new","team-old"\]' "$WORK/sync4.log"
 
+echo "== Proxy config published to the destination"
+CFG_REF=platform/proxy-config:current
+run --mode compare --proxy-config "$WORK/proxy.json" --publish-proxy-config "$CFG_REF" >"$WORK/pub1.log" 2>&1
+check "compare says the config would be published" grep -q '"kind":"proxy-config"' "$WORK/pub1.log"
+check "compare pushes nothing" test -z "$(digest_of "$DST/$CFG_REF")"
+run --mode sync --proxy-config "$WORK/proxy.json" --publish-proxy-config "$CFG_REF" >"$WORK/pub2.log" 2>&1
+check "sync publishes the config (exit 0)" test $? = 0
+check "publish is logged" grep -q '"msg":"proxy config published"' "$WORK/pub2.log"
+rm -rf "$WORK/cfg-out"
+skopeo copy -q --src-tls-verify=false "docker://$DST/$CFG_REF" "dir:$WORK/cfg-out" 2>/dev/null
+LAYER=$(grep -o '"layers":\[{[^]]*' "$WORK/cfg-out/manifest.json" | grep -o 'sha256:[0-9a-f]\{64\}' | head -1)
+tar -xzf "$WORK/cfg-out/${LAYER#sha256:}" -C "$WORK/cfg-out" config.json 2>/dev/null
+check "the published image holds the exact config file" cmp -s "$WORK/proxy.json" "$WORK/cfg-out/config.json"
+run --mode sync --proxy-config "$WORK/proxy.json" --publish-proxy-config "$CFG_REF" >"$WORK/pub3.log" 2>&1
+check "an unchanged config is not pushed again" grep -q '"msg":"proxy config already published"' "$WORK/pub3.log"
+FIRST_CFG=$(digest_of "$DST/$CFG_REF")
+sed 's/"team-old"\]/"team-old", "team-next"]/' "$WORK/proxy.json" > "$WORK/proxy2.json"
+run --mode sync --proxy-config "$WORK/proxy2.json" --publish-proxy-config "$CFG_REF" >"$WORK/pub4.log" 2>&1
+check "a changed config replaces the published one" test "$(digest_of "$DST/$CFG_REF")" != "$FIRST_CFG"
+run --mode sync --orgs team-new --publish-proxy-config "$CFG_REF" >"$WORK/pub5.log" 2>&1
+check "--publish-proxy-config without --proxy-config is an error (exit 1)" test $? = 1
+
 echo "== Add only"
 # A tag that points at different images on the two sides must be flagged and left alone.
 push "$WORK/img-old" "$DST/team-new/apps/demo:2.0" || bad "could not create the mismatch"
@@ -151,6 +173,10 @@ run --mode sync --orgs team-new,team-old >"$WORK/sync5.log" 2>&1
 check "tag mismatch fails the run (exit 3)" test $? = 3
 check "tag mismatch is logged" grep -q 'tag mismatch' "$WORK/sync5.log"
 check "mismatched tag is not replaced" test "$(digest_of "$DST/team-new/apps/demo:2.0")" = "$OLD_DIGEST"
+CFG_BEFORE=$(digest_of "$DST/$CFG_REF")
+run --mode sync --proxy-config "$WORK/proxy.json" --publish-proxy-config "$CFG_REF" >"$WORK/pub6.log" 2>&1
+check "a run that ends with a mismatch does not publish the config" grep -q '"msg":"proxy config not published"' "$WORK/pub6.log"
+check "the published config is left as it was" test "$(digest_of "$DST/$CFG_REF")" = "$CFG_BEFORE"
 # A tag only the destination has is reported and never deleted.
 push "$WORK/img-new" "$DST/team-old/apps/demo:extra" || bad "could not create the extra tag"
 run --mode sync --orgs team-old >"$WORK/sync6.log" 2>&1

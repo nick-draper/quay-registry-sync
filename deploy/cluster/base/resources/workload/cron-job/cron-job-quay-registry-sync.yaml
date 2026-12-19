@@ -17,7 +17,9 @@
 #   oc create job -n quay-registry-sync --from=cronjob/quay-registry-sync quay-registry-sync-manual-$(date +%s)
 # (keep the quay-registry-sync- prefix: the RegistrySyncFailed alert matches on it)
 # Compare only (no copies; the job fails with exit code 2 when they differ):
-#   replace --mode=sync with --mode=compare in args.
+#   replace --mode=sync with --mode=compare in args. As a one-off job:
+#   oc create job -n quay-registry-sync --from=cronjob/quay-registry-sync quay-registry-sync-manual-$(date +%s) \
+#     --dry-run=client -o yaml | sed 's/--mode=sync/--mode=compare/' | oc apply -f -
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -30,12 +32,16 @@ spec:
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 600
+  # Jobs started by hand with `oc create job --from=cronjob` are owned by this
+  # CronJob, so they count for these limits too.
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 5
   jobTemplate:
     spec:
       backoffLimit: 1
-      activeDeadlineSeconds: 43200   # 12 hours
+      # 12 hours, counted across the one retry. A first fill of a large
+      # registry can need more: docs/install-openshift.md, "A large first fill".
+      activeDeadlineSeconds: 43200
       ttlSecondsAfterFinished: 2592000   # keep finished runs and their logs for 30 days
       template:
         metadata:
