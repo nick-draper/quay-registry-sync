@@ -10,7 +10,8 @@ identical on both and a node can pull the same image from either.
 
 - **Scope**: every organisation in `--orgs`, plus every organisation a
   quay-virtual-repos config names (`--proxy-config`), or an exact list of
-  repositories (`--repos-file`).
+  repositories (`--repos-file`), or everything (`--all-orgs`). See
+  [Syncing every organisation](#syncing-every-organisation).
 - **One-way by default**: `--source` is the authority, `--dest` is brought in
   line. Missing tags are copied.
 - **Adds only, never replaces.** A tag that exists on both but points at
@@ -42,8 +43,9 @@ Each flag also reads an environment variable, shown beside it.
 | `--dest` | `SYNC_DEST` | required | registry to bring in line, for example `https://mirror.example.com:8443` |
 | `--mode` | `SYNC_MODE` | `compare` | `compare` (report only) or `sync` (copy what is missing) |
 | `--orgs` | `SYNC_ORGS` | | comma-separated organisations to sync |
+| `--all-orgs` | `SYNC_ALL_ORGS=true` | off | sync every repository the source login can read, whatever `--orgs` and `--proxy-config` name. Not together with `--repos-file` |
 | `--proxy-config` | `SYNC_PROXY_CONFIG` | | a quay-virtual-repos `config.json`; every organisation under `virtualRepos` is added to `--orgs` |
-| `--publish-proxy-config` | `SYNC_PUBLISH_PROXY_CONFIG` | | `org/repository:tag` on the destination; after a clean sync the `--proxy-config` file is pushed there as a one-file image. See [Publishing the proxy config](#publishing-the-proxy-config) |
+| `--publish-proxy-config` | `SYNC_PUBLISH_PROXY_CONFIG` | | `org/repository:tag` on the destination; after a sync that completed every organisation it names, the `--proxy-config` file is pushed there as a one-file image. See [Publishing the proxy config](#publishing-the-proxy-config) |
 | `--repos-file` | `SYNC_REPOS_FILE` | | file with one repository path per line; skips the registry catalog |
 | `--two-way` | `SYNC_TWO_WAY=true` | off | also copy destination-only images back to the source |
 | `--overwrite-changed` | `SYNC_OVERWRITE_CHANGED=true` | off | repoint a destination tag that differs from the source |
@@ -57,6 +59,27 @@ Each flag also reads an environment variable, shown beside it.
 | `--insecure` | | off | allow plain HTTP and unverified TLS (tests only) |
 | `--version` | | | print the version and exit |
 
+## Syncing every organisation
+
+With `--all-orgs` the source catalog decides what is synced, not a list. An
+organisation created later is picked up by the next run with no change of
+settings. `--proxy-config` can still be given, and is still needed for
+`--publish-proxy-config`, but it no longer limits the scope.
+
+- **Everything means everything the source login can read.** The catalog leaves
+  out a repository the login has no access to, and the job cannot report what
+  it cannot see. Give the login read on every new organisation. A run that
+  finds no repositories at all fails.
+- **Personal repositories** (under a user name instead of an organisation) are
+  included when the login can read them.
+- **The destination needs every organisation too**, created beforehand with
+  write for the destination login. Until then its images are logged as
+  `copy failed` and the run exits 3, while the other organisations are copied.
+- **Space**: the destination must hold everything on the source. Run
+  `--mode compare` first and read `missing`.
+- `summary` and `comparing` count the repositories found. `comparing` also
+  lists the organisations, which is the quickest check that one is covered.
+
 ## Publishing the proxy config
 
 ![After a clean sync the job pushes the proxy config to the backup registry as a one-file image, and a job beside the second proxy reads it back](diagrams/publish.svg)
@@ -66,15 +89,16 @@ the same virtual repository list as the first one. With
 `--publish-proxy-config=platform/quay-virtual-repos-config:current` the job
 carries that list across with the images:
 
-- After a sync run in which nothing failed, was left over by `--max-copies`,
-  or conflicted, the file given with `--proxy-config` is packed as a
+- After a sync run that left no image of an organisation in the config
+  failed, over `--max-copies`, mismatched or in conflict, the file given with `--proxy-config` is packed as a
   one-layer image holding exactly one file, `config.json`, and pushed to that
   repository on the destination. The destination login needs write there.
 - The image is built the same way every time, so its digest changes only when
   the file changes. An unchanged config is not pushed again
   (`proxy config already published`).
-- A run that ends with exit 3 does not publish (`proxy config not
-  published`). The second proxy therefore never learns of an organisation
+- Otherwise the run does not publish (`proxy config not published`). Images
+  left over in organisations the config does not name (from `--orgs` or
+  `--all-orgs`) make the run exit 3 but do not hold the config back. The second proxy therefore never learns of an organisation
   before its images have arrived.
 - `--mode compare` pushes nothing and logs a `difference` of kind
   `proxy-config` when a sync would publish.
@@ -137,9 +161,9 @@ The log is one JSON object per line, with the message in `msg`:
 | `difference` | INFO | Something differs and this run did not copy it. `kind` is `missing`, `extra` or `proxy-config`, and `note` says why, for example `over --max-copies for this run` |
 | `tag mismatch` | WARN | A tag points at different images on the two registries. Carries both digests. Never repaired by the job |
 | `summary` | INFO | The counts of the run, as below |
-| `proxy config published` | INFO | The proxy config was pushed after a clean sync |
+| `proxy config published` | INFO | The proxy config was pushed |
 | `proxy config already published` | INFO | The destination already holds this config |
-| `proxy config not published` | WARN or ERROR | WARN: the run left images uncopied or in conflict. ERROR: the push failed |
+| `proxy config not published` | WARN or ERROR | WARN: the run left images of an organisation in the config uncopied or in conflict. ERROR: the push failed |
 | `run failed` | ERROR | The run stopped with exit code 1. `err` holds the reason |
 
 The `summary` line carries these counts. `--report` writes the same counts

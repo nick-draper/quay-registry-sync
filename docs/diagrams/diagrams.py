@@ -571,7 +571,7 @@ def publish():
            "The image holds exactly one file, config.json. It is built the same way every time, so its digest "
            "changes only when the file changes, and an unchanged config is not pushed again.", 560, "green")
     d.caps(40, 516, "When it is published", TEXT3, 9.5)
-    rules = [("clean sync", "published, or already there", "green"), ("exit 3", "not published: images left over, failed or in conflict", "red"),
+    rules = [("clean sync", "published, or already there", "green"), ("incomplete", "not published: images of its orgs left over or failed", "red"),
              ("compare", "nothing is pushed; reported as a difference", "violet"), ("push failed", "the run ends with exit 1", "red")]
     for i, (code, s, tone) in enumerate(rules):
         d.chip(40 if i % 2 == 0 else 440, 530 + (i // 2) * 28, code, tone, text=s)

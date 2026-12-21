@@ -6,6 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - not yet released
+
+### Added
+
+- `--all-orgs` (`SYNC_ALL_ORGS=true`): sync every repository the source login
+  can read, whatever `--orgs` and `--proxy-config` name. The report has a new
+  field `allOrgs`, and its `orgs` field lists the organisations found.
+
+### Changed
+
+- `--publish-proxy-config` publishes when every organisation the config names
+  is complete. Images left uncopied in other organisations still make the run
+  exit 3, but no longer hold the config back.
+
 ## [1.1.1] - not yet released
 
 ### Fixed

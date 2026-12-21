@@ -5,7 +5,8 @@
 #   dest               : SYNC_DEST
 #
 # What it syncs: every organisation in SYNC_ORGS (and, with the proxy-config
-# component, every organisation a quay-virtual-repos config names).
+# component, every organisation a quay-virtual-repos config names), or
+# everything the source login can read with SYNC_ALL_ORGS=true.
 #
 # It only ADDS tags the destination does not have. It never deletes and never
 # replaces: a tag that exists on both registries but points at different

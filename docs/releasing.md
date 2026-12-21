@@ -17,8 +17,8 @@ A release is made by pushing a version tag. The
 5. Tag the merge commit and push the tag:
 
    ```bash
-   git tag v1.1.1
-   git push origin v1.1.1
+   git tag v1.2.0
+   git push origin v1.2.0
    ```
 
 The workflow refuses to continue if the tag does not match the version in the
@@ -41,7 +41,7 @@ visibility under the repository's **Packages** when you want them public.
 Signature (cosign 3):
 
 ```bash
-cosign verify ghcr.io/nick-draper/quay-registry-sync:1.1.1 \
+cosign verify ghcr.io/nick-draper/quay-registry-sync:1.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/nick-draper/quay-registry-sync/\.github/workflows/release\.yml@refs/tags/v'
 ```
@@ -49,8 +49,8 @@ cosign verify ghcr.io/nick-draper/quay-registry-sync:1.1.1 \
 SBOM and provenance:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/nick-draper/quay-registry-sync:1.1.1 --format '{{ json .SBOM }}'
-docker buildx imagetools inspect ghcr.io/nick-draper/quay-registry-sync:1.1.1 --format '{{ json .Provenance }}'
+docker buildx imagetools inspect ghcr.io/nick-draper/quay-registry-sync:1.2.0 --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/nick-draper/quay-registry-sync:1.2.0 --format '{{ json .Provenance }}'
 ```
 
 Binaries:

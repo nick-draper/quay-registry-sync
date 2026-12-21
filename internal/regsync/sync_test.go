@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -315,6 +316,49 @@ func TestBadLoginIsAnError(t *testing.T) {
 	e.opts.Source.Pass = "wrong"
 	if _, err := Run(context.Background(), e.opts); err == nil || !strings.Contains(err.Error(), "login refused") {
 		t.Fatalf("want login error, got %v", err)
+	}
+}
+
+func TestAllOrgsTakesEveryRepositoryInTheCatalog(t *testing.T) {
+	e := newEnv(t)
+	e.src.quay, e.dst.quay = true, true
+	// --all-orgs wins over a narrower list of organisations.
+	e.opts.Sync, e.opts.AllOrgs, e.opts.Namespaces = true, true, []string{"ops-4.20"}
+	rep, err := Run(context.Background(), e.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.dst.repos["platform/tool"]["1.0"] != "sha256:abc" || rep.Repos != 4 {
+		t.Fatalf("an organisation nobody listed was not copied: repos=%d", rep.Repos)
+	}
+	if want := []string{"ops-4.20", "ops-4.21", "platform"}; !rep.AllOrgs || !reflect.DeepEqual(rep.Namespaces, want) {
+		t.Fatalf("report names %v, want %v", rep.Namespaces, want)
+	}
+	// An organisation added later needs no change of settings.
+	e.src.put("brand-new/app", "1", "sha256:1")
+	if rep, err = Run(context.Background(), e.opts); err != nil || rep.Copied != 1 {
+		t.Fatalf("new organisation: err=%v copied=%d", err, rep.Copied)
+	}
+}
+
+func TestAllOrgsWithAnEmptyCatalogIsAnError(t *testing.T) {
+	e := newEnv(t)
+	e.src.repos = map[string]map[string]string{}
+	e.opts.AllOrgs = true
+	if _, err := Run(context.Background(), e.opts); err == nil || !strings.Contains(err.Error(), "no repositories") {
+		t.Fatalf("a login that sees nothing must not look in sync: err=%v", err)
+	}
+}
+
+func TestUnfinishedCountsOnlyTheGivenOrgs(t *testing.T) {
+	e := newEnv(t)
+	e.opts.Sync, e.opts.AllOrgs, e.opts.OverwriteChanged = true, true, false
+	e.copier.failOn = "compliance"
+	rep, _ := Run(context.Background(), e.opts)
+	for org, want := range map[string]int{"ops-4.20": 1, "ops-4.21": 5, "platform": 0, "ops": 0} {
+		if got := rep.Unfinished([]string{org}); got != want {
+			t.Errorf("%s: %d unfinished, want %d", org, got, want)
+		}
 	}
 }
 

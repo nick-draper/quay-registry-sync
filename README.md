@@ -62,6 +62,10 @@ quay-registry-sync --mode sync \
   --orgs redhat-operators-4.21,redhat-operators-4.20 --report report.json
 ```
 
+To mirror the whole registry, use `--all-orgs` in place of `--orgs`: every
+repository the source login can read is synced, organisations added later
+included.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | the registries are in sync, or everything missing was copied |
@@ -74,7 +78,7 @@ quay-registry-sync --mode sync \
 Images are published for each release, by exact version (there is no `latest`):
 
 ```
-ghcr.io/nick-draper/quay-registry-sync:1.1.1
+ghcr.io/nick-draper/quay-registry-sync:1.2.0
 ```
 
 On OpenShift it runs as a weekly CronJob that you can also start by hand:
@@ -92,7 +96,8 @@ a compare run first, a large first fill, and what to expect from the alerts.
 proxy that serves several Quay organisations as one repository path. The two
 projects are independent, but they fit together: give this job the proxy's
 config file with `--proxy-config` and it syncs every organisation the proxy
-serves, so adding a version to the proxy is the only edit.
+serves, so adding a version to the proxy is the only edit. Add `--all-orgs`
+to sync everything else on the registry as well.
 `deploy/cluster/overlays/with-quay-virtual-repos` is set up that way.
 
 A second proxy in front of the destination registry can follow the first one:
@@ -126,7 +131,7 @@ test/        end-to-end test and the manifest checks
 |---|---|
 | Compare, copy planning, add-only rule, token login | Unit tests against fake registries, with the race detector |
 | The binary end to end | `make e2e`: two real registries and real skopeo, in CI on every pull request |
-| Against Red Hat Quay | Version 1.1.1 has run between a Red Hat Quay on OpenShift and a mirror registry (Quay 3.12), with application tokens on both sides: the catalog listing, a compare of 489 repositories and 1,770 tags, and the first copies of a sync all worked. Not part of CI, where the token login is tested against a fake |
+| Against Red Hat Quay | Version 1.1.1 has run between a Red Hat Quay on OpenShift and a mirror registry (Quay 3.12), with application tokens on both sides: the catalog listing, a compare of 489 repositories and 1,770 tags, and the first copies of a sync all worked. `--all-orgs` (1.2.0) has not yet run against a real Quay. Not part of CI, where the token login is tested against a fake |
 | Publishing the proxy config | End-to-end test with two plain registries in CI; not yet seen pushing to a real Quay |
 | CronJob | Jobs started by hand from it have run on OpenShift 4.20, in compare and in sync mode. The weekly schedule has not been left to run |
 | Alert rules | Render with Kustomize and pass the manifest checks; not yet seen firing |
