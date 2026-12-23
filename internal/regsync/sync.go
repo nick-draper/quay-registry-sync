@@ -33,6 +33,7 @@ type Report struct {
 	Dest       string    `json:"dest"`
 	Mode       string    `json:"mode"`
 	TwoWay     bool      `json:"twoWay"`
+	AllOrgs    bool      `json:"allOrgs"`
 	Namespaces []string  `json:"orgs"`
 	Repos      int       `json:"repos"`
 	Tags       int       `json:"tagsCompared"`
@@ -51,6 +52,28 @@ type Report struct {
 // Drift reports whether the registries differ in a way sync would fix.
 func (r *Report) Drift() bool { return r.Missing+r.Changed+r.Conflicts > 0 }
 
+// Unfinished counts the images of the given organisations that this run left
+// uncopied or in conflict.
+func (r *Report) Unfinished(orgs []string) int {
+	in := map[string]bool{}
+	for _, o := range orgs {
+		in[o] = true
+	}
+	n := 0
+	for _, a := range r.Actions {
+		if in[orgOf(a.Repo)] && (a.Result == "failed" || a.Result == "skipped" || a.Kind == "conflict") {
+			n++
+		}
+	}
+	return n
+}
+
+// orgOf returns the organisation of a repository path: its first component.
+func orgOf(repo string) string {
+	org, _, _ := strings.Cut(repo, "/")
+	return org
+}
+
 // Copier copies one image reference between registries.
 type Copier interface {
 	Copy(ctx context.Context, srcRef, dstRef string) error
@@ -58,6 +81,7 @@ type Copier interface {
 
 type Options struct {
 	Source, Dest *Registry
+	AllOrgs      bool     // every repository the catalog lists; Namespaces is not used
 	Namespaces   []string // orgs to keep in sync
 	Repos        []string // optional explicit repo list; skips the catalog
 	Sync         bool     // false: compare only
@@ -85,7 +109,7 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		o.CopyConcurrency = 2
 	}
 	rep := &Report{Started: time.Now(), Source: o.Source.Host(), Dest: o.Dest.Host(), TwoWay: o.TwoWay,
-		Namespaces: o.Namespaces, Mode: "compare", Actions: []Action{}}
+		AllOrgs: o.AllOrgs, Namespaces: o.Namespaces, Mode: "compare", Actions: []Action{}}
 	if o.Sync {
 		rep.Mode = "sync"
 	}
@@ -95,7 +119,10 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		return rep, err
 	}
 	rep.Repos = len(repos)
-	o.Log.Info("comparing", "source", rep.Source, "dest", rep.Dest, "orgs", o.Namespaces, "repos", len(repos))
+	if o.AllOrgs {
+		rep.Namespaces = orgsOf(repos)
+	}
+	o.Log.Info("comparing", "source", rep.Source, "dest", rep.Dest, "allOrgs", o.AllOrgs, "orgs", rep.Namespaces, "repos", len(repos))
 
 	// Compare every repo, a few at a time.
 	var mu sync.Mutex
@@ -151,6 +178,9 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 
 func listRepos(ctx context.Context, o Options) ([]string, error) {
 	inScope := func(repo string) bool {
+		if o.AllOrgs {
+			return true
+		}
 		for _, ns := range o.Namespaces {
 			if strings.HasPrefix(repo, ns+"/") {
 				return true
@@ -166,8 +196,8 @@ func listRepos(ctx context.Context, o Options) ([]string, error) {
 			}
 		}
 	} else {
-		if len(o.Namespaces) == 0 {
-			return nil, errors.New("no organisations to sync: give --orgs, --proxy-config or --repos-file")
+		if len(o.Namespaces) == 0 && !o.AllOrgs {
+			return nil, errors.New("no organisations to sync: give --all-orgs, --orgs, --proxy-config or --repos-file")
 		}
 		regs := []*Registry{o.Source}
 		if o.TwoWay {
@@ -177,6 +207,11 @@ func listRepos(ctx context.Context, o Options) ([]string, error) {
 			all, err := reg.Catalog(ctx)
 			if err != nil {
 				return nil, err
+			}
+			// With --all-orgs nothing else says what should be there, so an
+			// empty list must not pass for "in sync".
+			if o.AllOrgs && reg == o.Source && len(all) == 0 {
+				return nil, errors.New("source: the catalog lists no repositories; the login may have no read access")
 			}
 			for _, r := range all {
 				if inScope(r) {
@@ -191,6 +226,20 @@ func listRepos(ctx context.Context, o Options) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// orgsOf returns the sorted organisations of the given repositories.
+func orgsOf(repos []string) []string {
+	set := map[string]struct{}{}
+	for _, r := range repos {
+		set[orgOf(r)] = struct{}{}
+	}
+	out := make([]string, 0, len(set))
+	for o := range set {
+		out = append(out, o)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func compareRepo(ctx context.Context, o Options, repo string) (acts []Action, compared, same int, err error) {

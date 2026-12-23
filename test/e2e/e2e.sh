@@ -182,6 +182,23 @@ push "$WORK/img-new" "$DST/team-old/apps/demo:extra" || bad "could not create th
 run --mode sync --orgs team-old >"$WORK/sync6.log" 2>&1
 check "a destination-only tag is left in place" test "$(digest_of "$DST/team-old/apps/demo:extra")" = "$NEW_DIGEST"
 
+echo "== Every organisation"
+# img-old is on both sides in team-new since the mismatch above; team-extra is
+# named by no --orgs and no proxy config.
+push "$WORK/img-new" "$SRC/team-extra/tools/demo:1.0" || bad "could not create the unlisted organisation"
+run --mode sync --all-orgs --proxy-config "$WORK/proxy.json" >"$WORK/all1.log" 2>&1
+check "the tag mismatch still fails the run (exit 3)" test $? = 3
+check "--all-orgs copies an organisation nobody listed" test "$(digest_of "$DST/team-extra/tools/demo:1.0")" = "$NEW_DIGEST"
+push "$WORK/img-old" "$SRC/team-extra/tools/demo:2.0" && push "$WORK/img-new" "$DST/team-extra/tools/demo:2.0" || bad "could not create the mismatch"
+cat > "$WORK/proxy3.json" <<JSON
+{ "upstream": "http://$SRC", "virtualRepos": { "apps": ["team-old"] } }
+JSON
+run --mode sync --all-orgs --proxy-config "$WORK/proxy3.json" --publish-proxy-config "$CFG_REF" >"$WORK/all2.log" 2>&1
+check "a mismatch outside the proxy config does not hold back publishing" grep -q '"msg":"proxy config published"' "$WORK/all2.log"
+echo "team-old/apps/demo" > "$WORK/repos.txt"
+run --mode compare --all-orgs --repos-file "$WORK/repos.txt" >"$WORK/all3.log" 2>&1
+check "--all-orgs with --repos-file is an error (exit 1)" test $? = 1
+
 echo "== Bad input"
 run --mode sync >"$WORK/sync7.log" 2>&1
 check "no organisations is an error (exit 1)" test $? = 1

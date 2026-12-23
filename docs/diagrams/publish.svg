@@ -130,9 +130,9 @@
 <rect x="46.4" y="667.8" width="94.5" height="24" rx="12.0" fill="url(#t-green)" stroke="url(#e-green)" stroke-width="1.2"/>
 <text class="m" x="93.6" y="684.0" font-size="11.55" fill="#B4C6FF" text-anchor="middle" font-weight="600">clean sync</text>
 <text class="s" x="152.9" y="684.2" font-size="12.10" fill="#A9A9B8">published, or already there</text>
-<rect x="510.4" y="667.8" width="66.3" height="24" rx="12.0" fill="url(#t-red)" stroke="url(#e-red)" stroke-width="1.2"/>
-<text class="m" x="543.5" y="684.0" font-size="11.55" fill="#FFA3B8" text-anchor="middle" font-weight="600">exit 3</text>
-<text class="s" x="588.7" y="684.2" font-size="12.10" fill="#A9A9B8">not published: images left over, failed or in conflict</text>
+<rect x="510.4" y="667.8" width="94.5" height="24" rx="12.0" fill="url(#t-red)" stroke="url(#e-red)" stroke-width="1.2"/>
+<text class="m" x="557.6" y="684.0" font-size="11.55" fill="#FFA3B8" text-anchor="middle" font-weight="600">incomplete</text>
+<text class="s" x="616.9" y="684.2" font-size="12.10" fill="#A9A9B8">not published: images of its orgs left over or failed</text>
 <rect x="46.4" y="703.1" width="73.3" height="24" rx="12.0" fill="url(#t-violet)" stroke="url(#e-violet)" stroke-width="1.2"/>
 <text class="m" x="83.1" y="719.2" font-size="11.55" fill="#8EE3F2" text-anchor="middle" font-weight="600">compare</text>
 <text class="s" x="131.7" y="719.4" font-size="12.10" fill="#A9A9B8">nothing is pushed; reported as a difference</text>

@@ -25,8 +25,8 @@ is down (normally the backup registry itself):
 
 ```bash
 skopeo copy --all --preserve-digests \
-  docker://ghcr.io/nick-draper/quay-registry-sync:1.1.1 \
-  docker://mirror.example.com:8443/platform/quay-registry-sync:1.1.1
+  docker://ghcr.io/nick-draper/quay-registry-sync:1.2.0 \
+  docker://mirror.example.com:8443/platform/quay-registry-sync:1.2.0
 ```
 
 To build it yourself, including in a disconnected environment, see
@@ -102,6 +102,17 @@ In the overlay you chose, edit:
 |---|---|
 | `kustomization.yaml` | `images:` to where you put the image, exact tag; `namespace:` in the proxy overlay |
 | `patches/workload/cron-job/cron-job-quay-registry-sync.yaml` | `SYNC_SOURCE`, `SYNC_DEST`, `SYNC_ORGS` |
+
+To mirror the whole registry instead of a list, add this to `env` in the same
+patch. It works in both overlays:
+
+```yaml
+                - name: SYNC_ALL_ORGS
+                  value: "true"
+```
+
+Both logins then need access to every organisation, new ones included. Read
+[Syncing every organisation](reference.md#syncing-every-organisation) first.
 
 `--concurrency`, `--copy-concurrency` and `--max-copies` are flags only, with
 no environment variable. To change one, give the container's `args` in the
