@@ -45,8 +45,11 @@ type Report struct {
 	Copied     int       `json:"copied"`
 	Failed     int       `json:"failed"`
 	Skipped    int       `json:"skipped"`
-	Errors     []string  `json:"errors,omitempty"`
-	Actions    []Action  `json:"actions"`
+	// OrgsWithoutRepos are organisations that were asked for and have no
+	// repository in the source's list: empty, or not readable by the login.
+	OrgsWithoutRepos []string `json:"orgsWithoutRepos,omitempty"`
+	Errors           []string `json:"errors,omitempty"`
+	Actions          []Action `json:"actions"`
 }
 
 // Drift reports whether the registries differ in a way sync would fix.
@@ -83,9 +86,12 @@ type Options struct {
 	Source, Dest *Registry
 	AllOrgs      bool     // every repository the catalog lists; Namespaces is not used
 	Namespaces   []string // orgs to keep in sync
-	Repos        []string // optional explicit repo list; skips the catalog
-	Sync         bool     // false: compare only
-	TwoWay       bool     // also copy what only the destination has back to the source
+	// ExpectOrgs are organisations that should have repositories on the
+	// source, besides Namespaces: with AllOrgs, those the proxy config names.
+	ExpectOrgs []string
+	Repos      []string // optional explicit repo list; skips the catalog
+	Sync       bool     // false: compare only
+	TwoWay     bool     // also copy what only the destination has back to the source
 	// OverwriteChanged lets a one-way sync repoint a destination tag that
 	// differs from the source. Without it such tags are only reported.
 	OverwriteChanged bool
@@ -121,6 +127,11 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	rep.Repos = len(repos)
 	if o.AllOrgs {
 		rep.Namespaces = orgsOf(repos)
+	}
+	rep.OrgsWithoutRepos = orgsWithout(repos, o.Namespaces, o.ExpectOrgs)
+	for _, org := range rep.OrgsWithoutRepos {
+		o.Log.Warn("organisation has no repositories on the source", "org", org,
+			"note", "it is empty, or the source login cannot read it; nothing is compared or copied for it")
 	}
 	o.Log.Info("comparing", "source", rep.Source, "dest", rep.Dest, "allOrgs", o.AllOrgs, "orgs", rep.Namespaces, "repos", len(repos))
 
@@ -226,6 +237,32 @@ func listRepos(ctx context.Context, o Options) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// orgsWithout returns the sorted organisations among wanted that have no
+// repository in repos.
+func orgsWithout(repos []string, wanted ...[]string) []string {
+	have := map[string]bool{}
+	for _, r := range repos {
+		have[orgOf(r)] = true
+	}
+	set := map[string]struct{}{}
+	for _, list := range wanted {
+		for _, org := range list {
+			if !have[org] {
+				set[org] = struct{}{}
+			}
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(set))
+	for o := range set {
+		out = append(out, o)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // orgsOf returns the sorted organisations of the given repositories.

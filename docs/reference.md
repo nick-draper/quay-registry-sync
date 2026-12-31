@@ -202,3 +202,6 @@ Common errors from Quay:
 | `login refused for user` | Wrong user name or secret. An application token needs the user name `$app` |
 | `authentication required` in a `copy failed` line | Seen when the organisation does not exist on the destination. Also check that the destination login is in a team with the Creator role and Write |
 | A repository that exists is never compared | The source login cannot read it, so the catalog does not list it |
+| `organisation has no repositories on the source` (a warning) | An organisation named in `--orgs` or in the proxy config has no repository in the source's list. It is empty, or the source login cannot read it. The `summary` line counts these as `orgsWithoutRepos`, and the report lists them. The run's exit code does not change |
+| `next page link names another host` | The registry's answer points to its next page under another host name, so the list cannot be read to its end. The run stops, because a shorter list would leave repositories or tags out. Use the registry's own host name in `--source` and `--dest` |
+| `token request status 503` (or 502, 429) | The registry's token endpoint did not answer. The request is tried four times over about seven seconds before the run stops |

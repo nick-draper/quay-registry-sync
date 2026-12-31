@@ -26,6 +26,9 @@ type fakeReg struct {
 	heads int
 	fail  map[string]bool // repo -> 500 on tag list
 	quay  bool            // like Quay: catalog scope refused with 400, catalog served for a login token
+
+	authFails int    // the token endpoint answers 503 this many times, then works
+	linkBase  string // put in front of the next-page link, e.g. another host
 }
 
 func newFakeReg(t *testing.T) *fakeReg {
@@ -69,6 +72,11 @@ func (f *fakeReg) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/v2/auth" {
+		if f.authFails > 0 {
+			f.authFails--
+			w.WriteHeader(503)
+			return
+		}
 		u, p, _ := r.BasicAuth()
 		if u != "sync" || p != "pw" {
 			w.WriteHeader(401)
@@ -97,7 +105,7 @@ func (f *fakeReg) serve(w http.ResponseWriter, r *http.Request) {
 		for k := range f.repos {
 			all = append(all, k)
 		}
-		json.NewEncoder(w).Encode(map[string]any{"repositories": page(all, r, w, "/v2/_catalog")})
+		json.NewEncoder(w).Encode(map[string]any{"repositories": page(all, r, w, f.linkBase+"/v2/_catalog")})
 	case strings.HasSuffix(rest, "/tags/list"):
 		repo := strings.TrimSuffix(rest, "/tags/list")
 		tags, ok := f.repos[repo]
@@ -113,7 +121,7 @@ func (f *fakeReg) serve(w http.ResponseWriter, r *http.Request) {
 		for k := range tags {
 			all = append(all, k)
 		}
-		json.NewEncoder(w).Encode(map[string]any{"name": repo, "tags": page(all, r, w, r.URL.Path)})
+		json.NewEncoder(w).Encode(map[string]any{"name": repo, "tags": page(all, r, w, f.linkBase+r.URL.Path)})
 	case strings.Contains(rest, "/manifests/"):
 		i := strings.LastIndex(rest, "/manifests/")
 		repo, tag := rest[:i], rest[i+len("/manifests/"):]
