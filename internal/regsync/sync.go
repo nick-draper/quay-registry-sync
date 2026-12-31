@@ -45,8 +45,11 @@ type Report struct {
 	Copied     int       `json:"copied"`
 	Failed     int       `json:"failed"`
 	Skipped    int       `json:"skipped"`
-	Errors     []string  `json:"errors,omitempty"`
-	Actions    []Action  `json:"actions"`
+	// OrgsWithoutRepos are organisations that were asked for and have no
+	// repository in the source's list: empty, or not readable by the login.
+	OrgsWithoutRepos []string `json:"orgsWithoutRepos,omitempty"`
+	Errors           []string `json:"errors,omitempty"`
+	Actions          []Action `json:"actions"`
 }
 
 // Drift reports whether the registries differ in a way sync would fix.
@@ -83,9 +86,12 @@ type Options struct {
 	Source, Dest *Registry
 	AllOrgs      bool     // every repository the catalog lists; Namespaces is not used
 	Namespaces   []string // orgs to keep in sync
-	Repos        []string // optional explicit repo list; skips the catalog
-	Sync         bool     // false: compare only
-	TwoWay       bool     // also copy what only the destination has back to the source
+	// ExpectOrgs are organisations that should have repositories on the
+	// source, besides Namespaces: with AllOrgs, those the proxy config names.
+	ExpectOrgs []string
+	Repos      []string // optional explicit repo list; skips the catalog
+	Sync       bool     // false: compare only
+	TwoWay     bool     // also copy what only the destination has back to the source
 	// OverwriteChanged lets a one-way sync repoint a destination tag that
 	// differs from the source. Without it such tags are only reported.
 	OverwriteChanged bool
