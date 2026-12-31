@@ -137,7 +137,7 @@ func main() {
 	}
 
 	opts := regsync.Options{
-		Source: src, Dest: dst, AllOrgs: *allOrgs, Namespaces: nsList, Repos: repos,
+		Source: src, Dest: dst, AllOrgs: *allOrgs, Namespaces: nsList, ExpectOrgs: proxyOrgs, Repos: repos,
 		Sync: *mode == "sync", TwoWay: *twoWay, OverwriteChanged: *overwrite,
 		Concurrency: *conc, CopyConcurrency: *copyConc, MaxCopies: *maxCopies, Log: log,
 	}
@@ -178,6 +178,7 @@ func main() {
 		"repos", rep.Repos, "tagsCompared", rep.Tags, "inSync", rep.InSync, "missing", rep.Missing,
 		"changed", rep.Changed, "extraOnDest", rep.Extra, "conflicts", rep.Conflicts,
 		"copied", rep.Copied, "failed", rep.Failed, "skipped", rep.Skipped,
+		"orgsWithoutRepos", len(rep.OrgsWithoutRepos),
 		"seconds", int(rep.Finished.Sub(rep.Started).Seconds()))
 
 	// The proxy config travels last, and only when every organisation it names

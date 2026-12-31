@@ -6,6 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A 5xx, a 429 or no answer from the token endpoint is tried again, like the
+  same answer to the registry request itself. One such answer during a long
+  run failed the whole run.
+- A next-page link that cannot be followed stops the run. It was left out,
+  which cut the catalog or a tag list short without a word, so the run
+  compared a part of the registry and could end as in sync.
+- An organisation that was asked for (`--orgs`, or the proxy config) and has
+  no repository in the source's list is named in a warning, counted in the
+  `summary` line as `orgsWithoutRepos` and listed in the report. The catalog
+  lists only what the source login can read, so such an organisation was
+  skipped in silence.
+
 ## [1.2.0] - not yet released
 
 ### Added

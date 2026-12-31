@@ -128,6 +128,11 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	if o.AllOrgs {
 		rep.Namespaces = orgsOf(repos)
 	}
+	rep.OrgsWithoutRepos = orgsWithout(repos, o.Namespaces, o.ExpectOrgs)
+	for _, org := range rep.OrgsWithoutRepos {
+		o.Log.Warn("organisation has no repositories on the source", "org", org,
+			"note", "it is empty, or the source login cannot read it; nothing is compared or copied for it")
+	}
 	o.Log.Info("comparing", "source", rep.Source, "dest", rep.Dest, "allOrgs", o.AllOrgs, "orgs", rep.Namespaces, "repos", len(repos))
 
 	// Compare every repo, a few at a time.
@@ -232,6 +237,32 @@ func listRepos(ctx context.Context, o Options) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// orgsWithout returns the sorted organisations among wanted that have no
+// repository in repos.
+func orgsWithout(repos []string, wanted ...[]string) []string {
+	have := map[string]bool{}
+	for _, r := range repos {
+		have[orgOf(r)] = true
+	}
+	set := map[string]struct{}{}
+	for _, list := range wanted {
+		for _, org := range list {
+			if !have[org] {
+				set[org] = struct{}{}
+			}
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(set))
+	for o := range set {
+		out = append(out, o)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // orgsOf returns the sorted organisations of the given repositories.

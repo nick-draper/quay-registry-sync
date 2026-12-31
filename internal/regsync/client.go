@@ -139,10 +139,13 @@ func (r *Registry) token(ctx context.Context, scope string) (string, error) {
 	}
 	resp, err := r.HTTP.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("%s: token request: %w", r.Name, err)
+		return "", fmt.Errorf("%s: token request: %w: %w", r.Name, err, errTransient)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
+		return "", fmt.Errorf("%s: token request status %d: %w", r.Name, resp.StatusCode, errTransient)
+	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return "", fmt.Errorf("%s: login refused for user %q (status %d)", r.Name, r.User, resp.StatusCode)
 	}
@@ -188,6 +191,10 @@ func (r *Registry) do(ctx context.Context, method, rawURL, scope string) (*http.
 			}
 		}
 		t, err := r.token(ctx, scope)
+		if errors.Is(err, errTransient) && ctx.Err() == nil {
+			lastErr = err
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -215,6 +222,11 @@ func (r *Registry) do(ctx context.Context, method, rawURL, scope string) (*http.
 	return nil, fmt.Errorf("%s: %s %s: %w", r.Name, method, rawURL, lastErr)
 }
 
+// errTransient marks a failure of the token endpoint that may pass: no
+// answer, a 5xx or a 429. The request is tried again, like the registry
+// request it was for.
+var errTransient = errors.New("temporary failure")
+
 // errScopeRefused means the token endpoint answered 400 Bad Request, which is
 // how Quay rejects a scope it does not know.
 var errScopeRefused = errors.New("token endpoint refused the scope (status 400)")
@@ -232,7 +244,7 @@ func (r *Registry) Catalog(ctx context.Context) ([]string, error) {
 	next := r.Base.String() + "/v2/_catalog?n=100"
 	scope := catalogScope
 	var all []string
-	for page := 0; next != "" && page < 10000; page++ {
+	for page := 0; next != "" && page < maxPages; page++ {
 		resp, err := r.do(ctx, http.MethodGet, next, scope)
 		if errors.Is(err, errScopeRefused) && scope != "" {
 			scope = ""
@@ -257,7 +269,12 @@ func (r *Registry) Catalog(ctx context.Context) ([]string, error) {
 			return nil, fmt.Errorf("%s: catalog response: %w", r.Name, err)
 		}
 		all = append(all, body.Repositories...)
-		next = nextLink(reqURL, link)
+		if next, err = nextLink(reqURL, link); err != nil {
+			return nil, fmt.Errorf("%s: catalog: %w", r.Name, err)
+		}
+	}
+	if next != "" {
+		return nil, fmt.Errorf("%s: catalog: more than %d pages", r.Name, maxPages)
 	}
 	return all, nil
 }
@@ -267,7 +284,7 @@ func (r *Registry) Tags(ctx context.Context, repo string) ([]string, error) {
 	next := r.Base.String() + "/v2/" + repo + "/tags/list?n=1000"
 	scope := "repository:" + repo + ":pull"
 	all := []string{}
-	for page := 0; next != "" && page < 10000; page++ {
+	for page := 0; next != "" && page < maxPages; page++ {
 		resp, err := r.do(ctx, http.MethodGet, next, scope)
 		if err != nil {
 			return nil, err
@@ -293,7 +310,12 @@ func (r *Registry) Tags(ctx context.Context, repo string) ([]string, error) {
 			return nil, fmt.Errorf("%s: tags of %s: %w", r.Name, repo, err)
 		}
 		all = append(all, body.Tags...)
-		next = nextLink(reqURL, link)
+		if next, err = nextLink(reqURL, link); err != nil {
+			return nil, fmt.Errorf("%s: tags of %s: %w", r.Name, repo, err)
+		}
+	}
+	if next != "" {
+		return nil, fmt.Errorf("%s: tags of %s: more than %d pages", r.Name, repo, maxPages)
 	}
 	return all, nil
 }
@@ -319,19 +341,32 @@ func (r *Registry) Digest(ctx context.Context, repo, tag string) (string, error)
 	}
 }
 
-func nextLink(base *url.URL, link string) string {
+// maxPages bounds one listing. A list that is longer is an error, never a
+// shorter list.
+const maxPages = 10000
+
+// nextLink returns the address of the next page of a listing, or "" when the
+// page was the last. A next-page link that cannot be followed is an error:
+// leaving it out would cut the list short, and a repository or tag that is
+// not in the list is never compared or copied. A link to another host is not
+// followed, because the token must go to this registry only.
+func nextLink(base *url.URL, link string) (string, error) {
 	for _, part := range strings.Split(link, ",") {
 		if !strings.Contains(part, `rel="next"`) {
 			continue
 		}
 		s, e := strings.Index(part, "<"), strings.Index(part, ">")
 		if s < 0 || e <= s {
-			continue
+			return "", fmt.Errorf("unreadable next page link %q", strings.TrimSpace(part))
 		}
 		u, err := base.Parse(part[s+1 : e])
-		if err == nil && strings.EqualFold(u.Host, base.Host) {
-			return u.String()
+		if err != nil {
+			return "", fmt.Errorf("unreadable next page link %q", part[s+1:e])
 		}
+		if !strings.EqualFold(u.Host, base.Host) {
+			return "", fmt.Errorf("next page link names another host, %q, not %q", u.Host, base.Host)
+		}
+		return u.String(), nil
 	}
-	return ""
+	return "", nil
 }
